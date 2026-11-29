@@ -14,6 +14,7 @@ Most efforts get the first two steps and skip the third, and the propagation ste
 This module is the third step: how a change made once upstream reaches every tenant repo, and how far it travels without a human.
 
 A repo takes this approach by listing the template `updates` in its root marker beside its repo template, `repo-turbo` or `repo-operations`; a repo may go without it.
+Such a repo still owes an update bot (`PLX-Updates/UpdateBot`), and takes a version only where it mounts `plx update` itself or runs it by hand (§ 3).
 `updates` gives the repo `renovate.json`, the update bot's configuration (§ 2), and `plx-update.yml`, the workflow that runs `plx update` (§ 3), and asks `pr_reviewers` and `update_max_age`.
 It reads `ci_strategy` from the repo template, and `publishes_packages` and `private_packages_scope` where the repo template asks them; where no template does, the repo publishes no package and installs no private one.
 
@@ -109,7 +110,7 @@ The preset lists that commit's author in `gitIgnoredAuthors`, so a branch the ve
 
 ## § 3 Templates
 
-> - `PLX-Updates/FromTemplates`: A tenant's repos SHOULD be generated from the templates: app repos from `repo-turbo`, apps within them from `app-nextjs`, the operations repo from `repo-operations`.
+> - `PLX-Updates/FromTemplates`: A tenant's repos SHOULD be generated from the templates: app repos from `repo-turbo`, apps within them from `app-nextjs`, the operations repo from `repo-operations`, and each repo with `updates` beside its repo template.
 > - `PLX-Updates/Interval`: The interval a tenant sets SHOULD NOT exceed 30 days.
 
 Scaffolding is the last resort, chosen per artifact in three tiers, and a generated repo is where the tiers meet.
@@ -218,7 +219,7 @@ What `plx update` adds is reading the markers, fetching each version's templates
 
 The templates, `repo-turbo`, `app-nextjs`, `repo-operations` and `updates` under `templates/` of `tooling`, carry the Plexus version like the rest of the tooling (§ 1.5 PLX): the standard defers the concrete toolchain arrangement to them, so they are arrangement authorities, not conveniences.
 Each is a directory: a manifest, `template.yml`, declaring its questions, the answers it reads from another template, its born-once files and its birth commands, and below `files/` the files it renders.
-`tooling/templates/updates` ships `plx-update.yml` and `renovate.json`; `plexus-ms/libraries` is generated from `repo-turbo` (answer `publishes_packages`) and takes its arrangement like a tenant's web repo.
+`tooling/templates/updates` ships `plx-update.yml` and `renovate.json`; `plexus-ms/libraries` is generated from `repo-turbo` (answer `publishes_packages`) with `updates` beside it and takes its arrangement like a tenant's web repo.
 `tooling` ships `plx new`, `plx apply`, `plx update` and `plx changeset`, the engine `plx-template`, the reusable `_plx-update.yml` and `_changeset.yml`, and the shared Renovate preset under `renovate/`.
 
 `tooling`'s `verify` creates each template as a newborn with `plx new`, birth commands included, and runs the newborn's own `verify`; `mise ship` runs the same first.

@@ -70,7 +70,7 @@ With them every repo runs `check` on every pull request, tested as the merge res
 | App repo, `repo-turbo` | `on_commit` (`check` on a push to any branch but its environment branches), `on_pr` (`check`, then `verify`), `on_push` (`check`, `verify`, `release` on a push to an environment branch) | always |
 | | `housekeeping` (the candidates in the forge's registry) | `ci_registry` is `ghcr` |
 | Package repo, `repo-turbo` with `publishes_packages` | `on_pr` (`check`, the changeset guard), `on_push` (`check`, `publish` on its trunk) | always |
-| | the `changeset` mount in `on_pr` | `updates` beside it |
+| | the `changeset` mount in `on_pr` | `updates` listed beside `repo-turbo` |
 | Operations repo, `repo-operations` | `on_commit` and `on_pr` (`check`), `deploy` | always |
 | | `housekeeping` (the instances and the registry buckets) | `ci_strategy` is `hybrid` or `ci_registry` is `own` |
 | Any repo, `updates` beside its repo template | `plx-update` | always |
@@ -232,7 +232,7 @@ How a release runs:
   The "version packages" branch is exempt from the guard: `changeset version` builds it by consuming the changeset files it releases, so changed packages without changesets is its expected state.
 - **The bot's changesets.** The update bot writes no changesets, so its branches are exempt from the guard.
   The guard counts any file changed under a package's directory, so a devDependency bump would trip it, though it owes no release.
-  They get their changeset from `plx changeset`, mounted on the bot's pull requests by `_changeset.yml` and committed to the bot's branch under an author the bot ignores ([§ 2 PLX-Updates](updates.md)).
+  They get their changeset from `plx changeset`, mounted on the bot's pull requests by `_changeset.yml`, which `on_pr` calls only where `updates` is listed beside `repo-turbo`, and committed to the bot's branch under an author the bot ignores ([§ 2 PLX-Updates](updates.md)).
   A moved runtime dependency owes a patch, a moved peer range a major, a devDependency nothing; the verb's header in `tooling` states the rule in full.
   The rule is the ecosystem's (pnpm's `update --changeset` and Renovate's proposed `changesets` option apply the same one).
   It holds because a package declares what it ships: nothing is bundled into a published artifact, so a release of a dependency releases its dependents through the declared graph.

@@ -256,6 +256,7 @@ The templates in `tooling`, from which `plx new` generates a unit and by which `
 - `repo-turbo`, a tenant app repo: a Turborepo monorepo with `apps/` consuming the packages, or with `publishes_packages` a package repo.
 - `app-nextjs`, a Next.js app inside an app repo: contract-verb scripts, Dockerfile, `compose.yaml` with the contract labels.
 - `repo-operations`, a tenant's operations repo: one thin playbook per layer mounting the collection's, on request the infrastructure layer's and the CI layer's, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, the `apps/` directory and workflow for third-party apps.
+- `updates`, beside either repo template: the update bot's configuration and the workflow that runs `plx update` ([PLX-Updates](../approaches/updates.md)).
 
 The dogfood tenant `plexus` lives in its own organisation, `plexus-ms-tenant`, laid out like any tenant and bound by the contracts and the approaches it takes, not by anything in this section.
 The maintainers' organisation ships methodology, the tenant's holds substance, and the two never share an access boundary.
@@ -769,7 +770,7 @@ It would be piloted first in `plexus-ms`, whose repos are public and run on the 
 
 ### § 13.3 Templates and re-sync
 
-What cannot be a dependency arrives through a template and is re-synced by a three-way merge, as a pull request the repo opens for itself from its own CI (`plx update`); the three scaffolding tiers decide where a new artifact goes.
+What cannot be a dependency arrives through a template and is re-synced by a three-way merge, as a pull request the repo opens for itself from its own CI (`plx update`, mounted by the template `updates`); the three scaffolding tiers decide where a new artifact goes.
 The templates are rendered from the answers in the markers (§ 1.4): `plx new` creates a repo or an app, `plx update` merges what changed between the render of the version a repo is on and the render of the one it takes, and `plx apply` brings a repo's files in line after a marker was edited by hand.
 The template engine, `plx-template`, renders and merges and knows nothing of Plexus, so an update can also be done by hand in its two verbs.
 A repo takes a version by the step of its number and its own schedule, and rests on the one it has in between ([§ 3 PLX-Updates](../approaches/updates.md)).

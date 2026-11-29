@@ -38,6 +38,7 @@ The page states the case for the tool and the rules that keep it a bag of verbs 
 - `deploy-targets` and `deploy`, the ops verbs ([§ 6 PLX-Delivery](delivery.md)).
 
 `new` tells a repo from an app by where the directory lies: inside a repo whose root holds a marker, it creates an app with the root marker's answers, and anywhere else a repo.
+A repo is created from its repo template with `updates` beside it, as in `plx new <dir> repo-turbo updates` or `plx new <dir> repo-operations updates` ([PLX-Updates](updates.md)).
 It renders, writes the files and the marker's frontmatter (§ 1.4 PLX), and runs the birth commands the templates declare, such as `git init` and `mise install`; it never asks a question, and a missing answer fails it with every missing question and its help.
 `apply` renders each unit whose marker changed since `HEAD` twice, as `HEAD` has the marker and as the working tree has it, merges the difference into the working tree, and commits nothing.
 Where a marker lists templates, `new` of an app and `apply` run only when the root marker names the running `plx`'s version: the templates it bundles are its own version's.

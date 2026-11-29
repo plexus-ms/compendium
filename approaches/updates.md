@@ -13,6 +13,11 @@ Autopilot has a precise mechanism: decide once, encode the decision in a primiti
 Most efforts get the first two steps and skip the third, and the propagation step is the whole game.
 This module is the third step: how a change made once upstream reaches every tenant repo, and how far it travels without a human.
 
+A repo takes this approach by listing the template `updates` in its root marker beside its repo template, `repo-turbo` or `repo-operations`; a repo may go without it.
+Such a repo still owes an update bot (`PLX-Updates/UpdateBot`), and takes a version only where it mounts `plx update` itself or runs it by hand (§ 3).
+`updates` gives the repo `renovate.json`, the update bot's configuration (§ 2), and `plx-update.yml`, the workflow that runs `plx update` (§ 3), and asks `pr_reviewers` and `update_max_age`.
+It reads `ci_strategy` from the repo template, and `publishes_packages` and `private_packages_scope` where the repo template asks them; where no template does, the repo publishes no package and installs no private one.
+
 
 ## § 1 Versioned dependency
 
@@ -49,8 +54,8 @@ Take the dependency, override at the edge, never fork the base.
 
 > - `PLX-Updates/UpdateBot`: Every tenant repo MUST have an automated update bot watch its pins and open update pull requests.
 
-A pin no machinery watches is invisible staleness, hence the bot itself is required; the template makes it Renovate, which extends the shared preset `github>plexus-ms/tooling//renovate/default` in one line, and this section is written against it.
-The preset and the repo templates do the rest of this section, and a tenant reads it as what it gets:
+A pin no machinery watches is invisible staleness, hence the bot itself is required; the template `updates` makes it Renovate, which extends the shared preset `github>plexus-ms/tooling//renovate/default` in one line, and this section is written against it.
+The preset and the templates do the rest of this section, and a tenant reads it as what it gets:
 
 - An operations repo pins the four `plexus.*` collections by tag in its `requirements.yml`.
 - `@plexus-ms/*` packages on their own semver merge their patch and minor updates once CI is green.
@@ -64,7 +69,7 @@ The preset and the repo templates do the rest of this section, and a tenant read
 - A third-party npm release is neither installed nor proposed before it is three days old, a security fix included.
   The package manager enforces the age at install time and the bot before it opens a pull request; `@plexus-ms/*` packages are exempt, and so is the pnpm a repo is born with (§ 3).
 
-The repo templates ship that line as `renovate.json`, so a generated repo runs this stratification from its first bot run.
+`updates` ships that line as `renovate.json`, so a repo generated with it runs this stratification from its first bot run.
 The pins that name the Plexus version move in one pull request per version the repo takes, not one per version that is cut.
 
 Third-party updates are batched because their stream is steady and each one's risk is small: one pull request per dependency and release became a daily queue of hand merges, and a queue like that teaches merging without reading.
@@ -76,7 +81,7 @@ Each comes alone and waits for a human, and a node or TypeScript major also wait
 A security fix comes alone and at once, but still after the three-day release age: the bot's own default for alerts is no age at all, which the package manager would reject.
 In an emergency a human excludes the one version in `pnpm-workspace.yaml`.
 
-Two sub-presets sharpen the shared one, and the repo templates extend them.
+Two sub-presets sharpen the shared one, and the `renovate.json` of `updates` extends them.
 An operations repo extends `operations`, under which the weekly group waits for a human: there a merge to `main` deploys a third-party image to production, and the only check before it is the playbooks' syntax.
 A package repo extends `library`, which keeps published ranges wide.
 An upstream release inside a range reaches only the lock file, which owes no changeset and forces no release, and a peer range is widened so that consumers on the older major keep working.
@@ -105,7 +110,7 @@ The preset lists that commit's author in `gitIgnoredAuthors`, so a branch the ve
 
 ## § 3 Templates
 
-> - `PLX-Updates/FromTemplates`: A tenant's repos SHOULD be generated from the templates: app repos from `repo-turbo`, apps within them from `app-nextjs`, the operations repo from `repo-operations`.
+> - `PLX-Updates/FromTemplates`: A tenant's repos SHOULD be generated from the templates: app repos from `repo-turbo`, apps within them from `app-nextjs`, the operations repo from `repo-operations`, and each repo with `updates` beside its repo template.
 > - `PLX-Updates/Interval`: The interval a tenant sets SHOULD NOT exceed 30 days.
 
 Scaffolding is the last resort, chosen per artifact in three tiers, and a generated repo is where the tiers meet.
@@ -138,7 +143,7 @@ The `plx` pin is a line of the template's `mise.toml` and moves with the merge; 
 A kept file the version drops is named in the commit message and in the pull request, since nothing in the file shows it.
 An update runs no birth command and no `mise install`: the tools serve a developer's checkout, not a pull request.
 
-One mount opens the pull request: the repo's own `plx-update.yml`, generated by the repo templates, runs the verb once a day in the tenant's CI.
+One mount opens the pull request: the repo's own `plx-update.yml`, generated by `updates`, runs the verb once a day in the tenant's CI.
 A run that takes nothing says in one line that the repo rests and why, and opens nothing, so the daily schedule costs nothing and a hotfix is met on the day it is cut.
 The maintainers open no pull request in anybody's repo.
 A pull request that needs a hand is opened as a draft where the forge offers drafts, and as an ordinary one where it does not: a unit that conflicted, a `plx` pin that did not move, or a lockfile that did not refresh.
@@ -212,13 +217,13 @@ What `plx update` adds is reading the markers, fetching each version's templates
 
 ## Maintaining
 
-The templates, `repo-turbo`, `app-nextjs` and `repo-operations` under `templates/` of `tooling`, carry the Plexus version like the rest of the tooling (§ 1.5 PLX): the standard defers the concrete toolchain arrangement to them, so they are arrangement authorities, not conveniences.
+The templates, `repo-turbo`, `app-nextjs`, `repo-operations` and `updates` under `templates/` of `tooling`, carry the Plexus version like the rest of the tooling (§ 1.5 PLX): the standard defers the concrete toolchain arrangement to them, so they are arrangement authorities, not conveniences.
 Each is a directory: a manifest, `template.yml`, declaring its questions, the answers it reads from another template, its born-once files and its birth commands, and below `files/` the files it renders.
-They ship `plx-update.yml` and `renovate.json`; `plexus-ms/libraries` is generated from `repo-turbo` (answer `publishes_packages`) and takes its arrangement like a tenant's web repo.
+`tooling/templates/updates` ships `plx-update.yml` and `renovate.json`; `plexus-ms/libraries` is generated from `repo-turbo` (answer `publishes_packages`) with `updates` beside it and takes its arrangement like a tenant's web repo.
 `tooling` ships `plx new`, `plx apply`, `plx update` and `plx changeset`, the engine `plx-template`, the reusable `_plx-update.yml` and `_changeset.yml`, and the shared Renovate preset under `renovate/`.
 
 `tooling`'s `verify` creates each template as a newborn with `plx new`, birth commands included, and runs the newborn's own `verify`; `mise ship` runs the same first.
-The app template is created as an app inside a newborn repo of `repo-turbo`.
+A repo template is created with `updates` beside it, and the app template as an app inside a newborn repo of `repo-turbo`.
 The newborns install the `@plexus-ms` packages of the checkout's own build, not the published ones, so the `plx` a newborn runs is the one being cut.
 
 The three tiers decide where a new artifact goes:

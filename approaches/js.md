@@ -1,7 +1,7 @@
 ---
 title: PLX-JS – the JS/TS toolchain
 short_title: PLX-JS
-description: The one toolchain arrangement for JS/TS repos — pnpm workspace plus Turborepo behind the standard verbs, node pinned in mise.toml and in the image's base, dev tools as devDependencies, Biome for format and lint.
+description: The one toolchain arrangement for JS/TS repos — pnpm workspace plus Turborepo behind the standard verbs, a task graph of data dependencies, node pinned in mise.toml and in the image's base, dev tools as devDependencies, Biome for format and lint, E2E suites as packages of their own, and PostgreSQL for tests from a pinned binary.
 code: PLX-JS
 maturity: standard
 binds: repo
@@ -9,7 +9,7 @@ depends: [PLX-Repo]
 order: 16
 ---
 
-[PLX-Repo](../contracts/repo.md) names three verbs and says nothing about what runs behind them.
+[PLX-Repo](../contracts/repo.md) names five verbs and says nothing about what runs behind them.
 This module is the arrangement behind them for one stack, JS/TS, the first toolchain the standard has specified.
 A Python or Go repo takes the same repo contract with a toolchain module of its own, when one is written.
 
@@ -22,10 +22,7 @@ A Python or Go repo takes the same repo contract with a toolchain module of its 
 > - `PLX-JS/NoEngines`: A `package.json` MUST NOT carry `engines`.
 
 A JS/TS repo takes this approach by being generated from the template `repo-turbo`, and the template does the arrangement.
-An app repo is a pnpm workspace plus Turborepo, and `turbo.json` states the task rules (`build`, `typecheck`, and `test` depend on `^build`); the root verbs delegate to turbo.
-An app's Dockerfile restates no build incantation of its own: its build stage runs the same `build` scripts in the same order as the verb, through pnpm rather than Turbo ([§ 4 PLX-Delivery](delivery.md), `PLX-App/Dockerfile`).
-The image runs Next's standalone output, which leaves out the static files and `public/` for a CDN to serve.
-Without a CDN of its own, the Dockerfile copies both in beside the standalone server, which then serves them.
+An app repo is a pnpm workspace plus Turborepo, and each root verb delegates to one `turbo run` of the task of the same name, `check`, `test`, `build`, `e2e` or `dev` (§ 2).
 mise installs only node for the JS/TS toolchain, and the package manager arrives through node itself.
 A `postinstall` hook enables corepack, which installs the pnpm version pinned in the root `package.json` `packageManager` field, the single pnpm pin (Turborepo requires the field anyway).
 Node has two homes, one per place it runs.
@@ -50,9 +47,7 @@ Each fact sits in its canonical home ([§ 2 PLX-Repo](../contracts/repo.md)):
 The image's node cannot come from the toolchain's pin: with a digest the tag no longer chooses the image, so a version passed in as a build argument would choose nothing.
 `pnpm-workspace.yaml` (`packages:` globs plus a `catalog:` pinning shared dev-tool versions) owns install and linking; turbo owns ordering and caching on top of it.
 The division of labor is exact: pnpm knows the package graph but not tasks, mise knows tasks but not the graph, turbo knows both.
-`dependsOn: ["^build"]` says once, for every consumer present and future, that internal packages build before their dependents typecheck, test, or build.
-That single rule is what makes every verb answerable from a fresh checkout: a workspace package's `dist/` is a build product, never a commit.
-Formatting and linting is Biome, invoked repo-wide by `check` and on staged files by the pre-commit hook, per the repo contract's hook discipline.
+Formatting and linting is Biome, called directly and not through Turbo: repo-wide by `check`, beside `plx doctor`, and on staged files by the pre-commit hook, which then runs `check`; the pre-push hook runs `test`, which runs `check` first ([§ 2 PLX-Repo](../contracts/repo.md)).
 Biome is pinned exactly, because a formatter's minor release can reformat the repo, for instance by formatting a file type it left alone before.
 The update bot proposes the bump, and the lint in CI decides whether it merges.
 `biome.json` names its schema by the installed package's path, so the schema follows the pin and carries no version of its own.
@@ -62,10 +57,55 @@ The concrete arrangement, the `mise.toml`, `turbo.json`, root `package.json`, ho
 The template ships it ([PLX-Updates](updates.md)), and staying current with the template *is* the conformant arrangement.
 
 
+## § 2 Tasks and their hashes
+
+Each verb delegates to the Turbo task of its name, and `turbo.json` holds one rule for the edges between tasks: a task depends on another only when it needs that task's output.
+`check`, `test` and `build` depend on `^build`, the builds of the workspace packages they import, since an internal package's `dist/` is a build product and never a commit; that is what makes every verb answerable from a fresh checkout.
+`e2e` depends on the build of the app it tests, which a suite reaches as a workspace dependency (§ 3).
+No task depends on another to keep an order of gates: `test` does not depend on `check`, and `e2e` not on `test`.
+That order is the mise tasks' and the workflows' ([§ 3 PLX-Repo](../contracts/repo.md)), because a task's hash takes in the hashes of the tasks it depends on: `test` on `build` would put the app's platform into the hash of `test`, and a pass on one platform would no longer count on another.
+Each verb is its own `turbo run`, since a cache setting holds for a whole invocation, and `check` and `test` never share a run with `build` and `e2e`, which read and write another cache ([§ 8 PLX-Delivery](delivery.md)).
+
+A task's hash is what the caches key it by, so what enters it is chosen task by task.
+Test files are not inputs of `build`: the root `turbo.json` takes them out of its `inputs` by their names and directories, so a change to a test alone rebuilds nothing and deploys nothing.
+The patterns reach the builds of packages too, so a package whose build compiled its tests would restore a stale `dist/` on a hit; no build compiles a test.
+An app's build does not type-check, since a type error in a test would fail a miss and pass a hit of the same hash; `check` is the one type gate.
+An app's `build` carries the operating system and the architecture in its hash, from `PLX_PLATFORM`, which the root `mise.toml` sets and only the app's own `turbo.json` declares on `build`, so that a build made on one platform is never restored on another.
+Package builds, `check` and `test` do not carry it, and a result of theirs counts on every platform.
+A variable that changes what is tested is declared in a task's `env`, so it enters the hash; `passThroughEnv` holds only variables that do not, such as `CI`, which no test may read to change what it tests.
+An app's own `turbo.json` extends the root's and restates what it changes; an `env` it writes starts with `$TURBO_EXTENDS$`, without which it would replace the root's list.
+The build ID of an app is the hash of its `build` task, which Turbo hands the task as `TURBO_HASH`, so a build run outside `mise build` fails rather than produce an output no hash names.
+
+
+## § 3 E2E suites
+
+An app's end-to-end suite is a workspace package of its own at `e2e/<app>`, generated from a template of its own, with the app as a workspace dependency and one script, `e2e`.
+It runs against the app's build output started as the standalone server, never against `next start` or the development server.
+Turbo builds the app first, through the suite's dependency on it, and the suite's script itself fails when the output is missing rather than build it.
+A suite imports nothing from the app's directory by relative path: it seeds through the app's `seed` entry point or through a workspace package, so that what it reaches of the app is what the app exposes.
+A change to a spec moves the suite's `e2e` hash and leaves the app's `build` hash alone.
+The browser is installed by Playwright into its shared cache; a machine that lacks it fails the run with the command that installs it.
+
+An app from `app-nextjs` builds into one directory that runs as it is: Next's standalone output with the static files and `public/` copied into place, and whatever the app's one-shot services such as `migrate` need ([§ 7 PLX-App](../contracts/app.md)).
+That directory is the `outputs` of the app's `build`, so a cache hit restores exactly it, and the image is a copy of it ([§ 4 PLX-Delivery](delivery.md)).
+A server started in the directory writes caches into it, so the image is made in a job of its own from a fresh restore, never from a directory a suite has served from.
+
+
+## § 4 The database of tests
+
+`test` and `e2e` get a database from a real PostgreSQL server started from a binary, on every machine and in CI alike; there is no container and no emulation such as PGlite, so that a pass is the same evidence everywhere.
+A repo whose apps need one answers the question `postgres` of `repo-turbo` with an exact version.
+The template then pins the binary in the root `mise.toml` through mise's conda backend and sets `PLX_POSTGRES_MAJOR` to its major, which `test` and `e2e` declare in their `env`, so the major is part of their hash.
+A repo without the answer has no PostgreSQL.
+A test starts and stops a throwaway cluster through `@plexus-ms/test-postgres` from `libraries`, never through code of its own: the package starts the binary first on the `PATH`, refuses a server of another major than asked, and runs the server as an unprivileged user on a machine where everything runs as root, since PostgreSQL refuses to run as root.
+The package also creates a database as a copy of a template, so that a setup which migrates once can give each test file a fresh database of its own.
+
+
 ## Maintaining
 
-The template `repo-turbo` in `tooling` is the arrangement authority for this module: the template's `mise.toml`, `turbo.json`, `biome.json`, root `package.json`, and `hk.pkl` are the one encoding of § 1.
-A change to § 1 here is a change to the template in the same version.
+The template `repo-turbo` in `tooling` is the arrangement authority for this module: the template's `mise.toml`, `turbo.json`, `biome.json`, root `package.json`, and `hk.pkl` are the one encoding of §§ 1, 2 and 4.
+An app's own `turbo.json` of § 2 and its build output of § 3 are `app-nextjs`'s, a suite's package is its own template's, and the code that starts the cluster of § 4 is `@plexus-ms/test-postgres` in `plexus-ms/libraries`.
+A change to a section here is a change to its template in the same version.
 The shared configs a generated repo extends (`@plexus-ms/config/biome`, `/tsconfig`) are a library, published from `plexus-ms/libraries` on a version line of its own (§ 1.5 PLX); the template carries only the one-line `extends`.
 Its range lives in one place, the `plexus` catalog of `pnpm-workspace.yaml`, and every manifest says `catalog:plexus`.
 The template states the range once and never rewrites it, the update bot is its one writer ([§ 2 PLX-Updates](updates.md)), and the manifests a tenant writes by hand follow without an edit.

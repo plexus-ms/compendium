@@ -397,6 +397,8 @@ Each tenant keeps two buckets for it, and the verb decides which one a task read
 A build output in the trusted bucket ships: `publish` makes the image from it, and nobody reads it on the way.
 So nothing restored from the shared bucket may enter a build that is written to the trusted bucket or shipped.
 In CI, `test` and `e2e` are separate jobs, each from a fresh checkout; the `test` job reaches the shared bucket alone, and the `e2e` and `publish` jobs reach the trusted bucket alone.
+CI is the boundary of the trusted bucket, and the jobs of a pull request are inside it: a pull request's `e2e` reads and writes the trusted bucket as a push to an environment branch does, under the hashes of the content it builds.
+A pull request from a fork gets no secrets, and so no key to either bucket.
 A machine without the trusted keys runs `build` and `e2e` against the shared bucket, which is how a developer's build is cached, and CI never reads `build` or `e2e` from there.
 A pass on a development machine therefore spares CI its `check` and `test`, never its `build` and `e2e`.
 The mise tasks choose the cache by the verb, so the same command does the right thing on a development machine and in CI.
@@ -426,7 +428,8 @@ A job installs what the image lacks into its own home and never with `sudo`.
 The sizes differ in what their slots share.
 A small slot, whose jobs hold the deploy and publish secrets, mounts no directory another job can write, the pnpm store included: its jobs run what the image carries and install anything else into their own container, which goes with the job.
 Medium and large slots share the host's pnpm store and its tool caches, mise's installs, corepack's downloads and Playwright's browsers, so that a `test` or `e2e` job finds a repo's tools installed.
-The price is named: a job there can change a tool or a package that a later job there runs, and none of those jobs holds a deploy or publish secret.
+It follows that a `test` or `e2e` job can change a tool or a stored package that a later job on the same host runs, an `e2e` job that writes the trusted bucket included.
+None of these jobs holds a deploy or publish secret, and the slots of a host serve the tenant's private repos alone (`PLX-Delivery/PrivateRunners`).
 
 The **BuildKit service** builds the images of `publish` for every slot: one daemon on the host's loopback, which a job reaches with Docker's client through buildx's remote driver, with the job's own registry credentials.
 Its build steps run on a network of their own, from which they reach the internet and neither the host's loopback nor the jobs' traffic.

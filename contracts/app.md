@@ -159,17 +159,21 @@ Shipping and retention are the platform's job.
 
 ## § 7 Pipeline and image
 
-> - `PLX-App/Pipeline`: The app's pipeline MUST verify, then release the image, then deploy it, each stage reaching the app only through its repo's standard verbs.
-> - `PLX-App/Dockerfile`: A built app MUST provide a multi-stage `docker/Dockerfile` that builds the app and its workspace dependencies.
+> - `PLX-App/Pipeline`: The app's pipeline MUST pass `test` and the app's `e2e`, then publish the image, then deploy it, each stage reaching the app only through its repo's standard verbs and the image build.
+> - `PLX-App/Dockerfile`: A built app MUST provide a `docker/Dockerfile` that either copies the output of the app's `build` into its image or builds the app and its workspace dependencies itself; whoever builds an image of the first kind by hand MUST run `build` first, on the platform the image is published for.
 
 `plx doctor` checks of `PLX-App/Dockerfile` that a built app has the file.
 
-In practice the pipeline is the generated `on_push.yml` referencing the shared pipeline ([§ 2 PLX-Delivery](../approaches/delivery.md)).
+In practice the pipeline is the generated `on_push.yml` calling the shared reusable workflows ([§ 2 PLX-Delivery](../approaches/delivery.md)).
 In a multi-app monorepo the pipeline decides per app by content hash ([§ 3 PLX-Delivery](../approaches/delivery.md)).
 A third-party app has no Dockerfile: its image is someone else's, pinned in its compose file.
-The image build is hermetic: it runs inside the Dockerfile, so the artifact is correct from any host, macOS included, and a local `docker build --platform` can produce an image for any target.
-Hermeticity does not duplicate the build: what *build* means is encoded once, in the task graph.
-The Dockerfile's build stage invokes the same entry as the `build` verb, a second invocation context, the same relationship CI has to the verbs.
+
+The image is what `build` left, and nothing else: the app is built once, by the verb, and `e2e` tests that very output before the image is made from it ([§ 4 PLX-Delivery](../approaches/delivery.md)).
+A Dockerfile that only copies keeps what *build* means in one place, the task graph, and leaves the image nothing to decide.
+Its `build` leaves one directory that runs as it is, the server with everything the image runs in place, the files the app's one-shot services such as `migrate` need among them.
+Because the build runs outside Docker, its output carries the native modules of the machine that built it, so an image is made only from an output built on the platform the image is published for.
+By hand that is `build`, then `docker build` with the directory as its context, on a Linux x64 machine for the deploy hosts' amd64.
+An app whose build does not fit one such directory keeps a Dockerfile that builds the app itself, in stages, from the context the pipeline gives it, and stays bound by this page all the same.
 The release publishes for the deploy hosts' platform (amd64); multi-arch publishing is a deferred decision (§ 6.7 PLX).
 
 

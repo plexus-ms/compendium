@@ -303,12 +303,12 @@ The structural conventions are self-policing, and the machinery is small:
 - A standard module carries its requirements as named `> - ` lines under numbered headings (§ 1.3); blockquotes are reserved for them.
 - A module below standard maturity carries neither keyword nor blockquote.
 - `plx requirements` checks all of that over the map and every module, validates module frontmatter, checks that every section and requirement name a page cites exists, and prints a module's requirement lines on demand.
-  `mise check` runs it, and the pre-commit and pre-push hooks run `mise check`.
+  `mise check` runs it, and the git hooks run `mise check` before every commit and every push.
   It writes no file: there is no generated requirements list to keep current.
 - Section numbers are append-only within a major version; insertions wait for a major.
 - Module pages live at `contracts/<slug>.md` or `approaches/<slug>.md`, the folder being the kind (§ 1.3), and a new module is added to the map section that owns its concern in the same commit.
 
-The compendium follows the repo contract it documents: tools pinned in `mise.toml`, `verify` as a verb, hooks through hk.
+The compendium follows the repo contract it documents: tools pinned in `mise.toml`, the five verbs, hooks through hk.
 
 
 ## § 2 Organisation
@@ -398,7 +398,8 @@ Everything a repo does before an artifact exists: the one way to run it, the too
 
 ### § 4.1 Repo contract
 
-A marker, mise and hk as the one executable answer to "how do I run you", and the three standard verbs `dev`, `build`, `verify`, each answering from a fresh checkout, with `verify` made of `check`, `lint` included, and `test`.
+A marker, mise and hk as the one executable answer to "how do I run you", and the five standard verbs `dev`, `build`, `check`, `test` and `e2e`, each answering from a fresh checkout.
+`check`, `test`, `build` and `e2e` are an order of gates that the verbs and the pipeline keep: `test` runs `check` first, and a push runs both.
 [PLX-Repo](../contracts/repo.md) is the contract every other repo- and app-level module depends on.
 
 ### § 4.2 Toolchains
@@ -423,8 +424,9 @@ In a JS monorepo, code that does not need to cross repo boundaries can just be a
 
 ### § 4.4 Testing
 
-Not covered beyond the verb.
-`verify` runs whatever gates a release and provides its own environment ([§ 3 PLX-Repo](../contracts/repo.md)).
+Not covered beyond the verbs.
+`test` runs every test that lives beside the code and `e2e` the suites that need the built app, each providing its own environment ([§ 3 PLX-Repo](../contracts/repo.md)).
+In a JS/TS repo the database of both is a PostgreSQL server started from a binary the repo pins, and an app's end-to-end suite is a package of its own ([PLX-JS](../approaches/js.md)).
 What a good test suite for a Plexus app looks like, and how the domain core is engineered test-first while the edges are shared, is still to be written.
 
 More approaches to testing will follow in the future.
@@ -433,6 +435,7 @@ More approaches to testing will follow in the future.
 
 Not covered beyond the verb.
 `dev` takes a fresh checkout to a running development environment, and the app's `compose.yaml` runs identically in development with a local `.env` ([§ 3 PLX-App](../contracts/app.md)); development-only services next to it are each app's business today.
+A development machine shares the results of `check` and `test` with CI through the tenant's shared Turbo cache, and never those of `build` and `e2e` ([§ 8 PLX-Delivery](../approaches/delivery.md)).
 
 More approaches to local development environment standardization may follow in the future.
 
@@ -501,16 +504,18 @@ The app is the unit of deployment, the repo the unit of promotion: a merge deplo
 
 ### § 6.3 Verbs, workflows and the pipeline
 
-Two phases, `verify` (`check`, `build`, `test`) and `release` (`publish`, `deploy`), each verb a job, `build` and `test` together as one.
-A workflow is the occasion that mounts them, `on_commit`, `on_pr` and `on_push`: a check on every commit, the whole verify on every pull request, the release on the environment branches.
-An app's image is built once per content and deployed from the registry on promotion.
+Four jobs, each a verb: `test` (`check`, then the tests beside the code), `e2e` per app (its build and the suites that need it), `publish` and `deploy` per app.
+A workflow is the occasion that mounts them, `on_commit`, `on_pr` and `on_push`: `test` on every commit, `test` and `e2e` on every pull request, all four on the environment branches.
+An app's image is a copy of the build output its `e2e` tested, made once per content, keyed by the hash of its build, and deployed from the registry on promotion; that it was tested follows from the order of the jobs.
+Turbo's remote caches replay a task whose inputs did not change: a shared one for `check` and `test` that development machines write as well, and a trusted one for `build` and `e2e` that only CI writes.
 The forge holds the runs and schedules the jobs, so no tenant operates a CI control plane; a tenant may operate the machines the jobs run on.
 [§§ 1 and 2 PLX-Delivery](../approaches/delivery.md).
-Where the jobs run, the forge's runners, a runner host of the tenant's own, or slots on that host with a throwaway cloud instance per app to build and test, is [§ 8 PLX-Delivery](../approaches/delivery.md).
+Where the jobs run, the forge's runners, a runner host of the tenant's own, or slots on that host with a throwaway cloud instance per app for `e2e`, is [§ 8 PLX-Delivery](../approaches/delivery.md).
 
 ### § 6.4 Deploy semantics
 
 Render the compose file with the image pinned, pull, migrate, swap, up, wait for the healthcheck, roll back on failure, store nothing.
+Nothing starts an image before its staging deploy, so the deploy's healthcheck and rollback are the image's first check.
 [§ 6 PLX-Delivery](../approaches/delivery.md), prose, since the tooling does it, with the fence around the verb.
 
 ### § 6.5 Failed deploys and recovery
@@ -525,7 +530,7 @@ Trunk-based, versioned by changesets, published token-less through OIDC trusted 
 
 ### § 6.7 Image registry
 
-Published images live in the tenant's forge registry under their commit; the candidates of a run and their layer cache live there too or in a registry of the tenant's own on object storage, which a repo answers per template.
+Images live in the tenant's forge registry alone, each under its commit and under the hash of its build, by which a run finds an image it need not build again.
 [§§ 4 and 8 PLX-Delivery](../approaches/delivery.md).
 
 Images are published for one platform, amd64.
@@ -761,7 +766,7 @@ Every tenant repo runs a bot that watches its pins; how unattended a merge is fo
 
 Deferred: self-hosting the update bot, revisited when waiting on the hosted bot still costs time after its dashboard's "run again" checkbox has been tried.
 The hosted bot merges a green pull request only on its own run, every few hours; native auto-merge would need a required check on the default branch, which blocks the direct pushes `ship` makes.
-The sketch on file is a reusable workflow running Renovate for the calling repo alone, on a finished verify of a bot branch, on demand and on a schedule.
+The sketch on file is a reusable workflow running Renovate for the calling repo alone, on a finished `test` of a bot branch, on demand and on a schedule.
 Renovate's `postUpgradeTasks` would then write the changeset a bump owes inside the bot's own commit.
 It runs inside each tenant, since the upstream never reaches into a tenant's repos: no run in a tenant is triggered by an upstream release.
 It needs one GitHub App per tenant, since a token that writes to every repo it serves cannot cross a trust boundary.

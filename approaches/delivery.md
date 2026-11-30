@@ -190,7 +190,7 @@ Nothing starts the image or its compose file before the staging deploy either; t
 The build happens outside Docker, where the `e2e` job ran it, and the Dockerfile of `app-nextjs` only copies the one directory it left into the runtime base image, a Debian slim image pinned by digest ([§ 7 PLX-App](../contracts/app.md)).
 What *build* means is encoded once, in the task graph, and the image cannot differ from what `e2e` tested.
 The build output carries the native modules of the machine that built it, and the platform is part of the build's hash, so an output built on one platform is never restored into an image for another.
-The build ID is the hash of the `build` task, and CI gives the build the app's server-actions key, read from the vault item `app_<name>`.
+CI gives the build the app's server-actions key, read from the vault item `app_<name>`.
 The key is no input of the hash and lies in plain text in the output, so in the trusted cache and in every image; development machines never get it, and a new key is taken together with a change that moves the build hash.
 The same hash restores the same output from the cache; two builds that miss it are not byte-equal, and differ in Next's preview-mode keys, prerendered pages and traces.
 Publishing for one platform (amd64) is the default; multi-arch is a deferred decision with a trigger (§ 6.7 PLX).

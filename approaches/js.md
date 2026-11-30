@@ -74,7 +74,7 @@ An app's `build` carries the operating system and the architecture in its hash, 
 Package builds, `check` and `test` do not carry it, and a result of theirs counts on every platform.
 A variable that changes what is tested is declared in a task's `env`, so it enters the hash; `passThroughEnv` holds only variables that do not, such as `CI`, which no test may read to change what it tests.
 An app's own `turbo.json` extends the root's and restates what it changes; an `env` it writes starts with `$TURBO_EXTENDS$`, without which it would replace the root's list.
-The build ID of an app is the hash of its `build` task, which Turbo hands the task as `TURBO_HASH`, so a build run outside `mise build` fails rather than produce an output no hash names.
+The build ID of an app from `app-nextjs` is the hash of its `build` task, which Turbo hands the task as `TURBO_HASH`, so a build run outside `mise build` fails rather than produce an output no hash names.
 
 
 ## § 3 E2E suites

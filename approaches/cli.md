@@ -50,7 +50,7 @@ The ops verbs are mounted on the forge by the thin reusable workflows next to th
 The workflows carry no logic, only the mounts.
 
 `plx-ci` carries the CI verbs ([§ 8 PLX-Delivery](delivery.md)), at the Plexus version from the same repo.
-Every strategy runs `registry`, `plan`, `build`, `test`, `publish` and `report`, which read the strategy, the registry and the overlay from `CI_STRATEGY`, `CI_REGISTRY` and `CI_OVERLAY`.
+Every strategy runs `plan` and `publish`, which read the strategy and the overlay from `CI_STRATEGY` and `CI_OVERLAY`.
 Under `hybrid` the instances have verbs of their own, `hybrid create-instances`, `destroy-instances` and `sweep-instances`.
 Each is one line of a reusable workflow and runnable by hand with the same keys in the environment.
 It is a package of its own so that the CI of one tenant can change without moving every tenant's `plx`, and so that an operations repo, which builds nothing, carries only the base.

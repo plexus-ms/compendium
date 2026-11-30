@@ -222,7 +222,7 @@ Each is a directory: a manifest, `template.yml`, declaring its questions, the an
 `tooling/templates/updates` ships `plx-update.yml` and `renovate.json`; `plexus-ms/libraries` is generated from `repo-turbo` (answer `publishes_packages`) with `updates` beside it and takes its arrangement like a tenant's web repo.
 `tooling` ships `plx new`, `plx apply`, `plx update` and `plx changeset`, the engine `plx-template`, the reusable `_plx-update.yml` and `_changeset.yml`, and the shared Renovate preset under `renovate/`.
 
-`tooling`'s `verify` creates each template as a newborn with `plx new`, birth commands included, and runs the newborn's own `verify`; `mise ship` runs the same first.
+`tooling`'s `e2e` creates each template as a newborn with `plx new`, birth commands included, and runs the newborn's own verbs; `mise ship` runs the same first.
 A repo template is created with `updates` beside it, and the app template as an app inside a newborn repo of `repo-turbo`.
 The newborns install the `@plexus-ms` packages of the checkout's own build, not the published ones, so the `plx` a newborn runs is the one being cut.
 

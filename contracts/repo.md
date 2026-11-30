@@ -64,8 +64,7 @@ The verbs live only at the root; a per-app `mise.toml` would be a second encodin
 ## § 3 The standard verbs
 
 > - `PLX-Repo/Verbs`: Every repo MUST answer `dev`, `build`, `check`, `test` and `e2e` as root mise tasks, each taking an optional app or package name, a verb the repo has no use for existing all the same as a no-op that passes, and MUST NOT have a root task `verify`.
-> - `PLX-Repo/SubVerbs`: `test` MUST run `check` before its own tests, and `e2e` MUST NOT run `test`.
-> - `PLX-Repo/VerbSemantics`: The verbs MUST achieve what their names promise: `dev` takes a fresh checkout to a running development environment; `build` produces the production artifact; `check` runs every static check, lint and compile included, and nothing that executes the code under test; `test` runs every test that lives beside the code, needs no built app and runs on any platform; `e2e` runs, after `build`, the suites that need the built app; `test` and `e2e` each provide whatever environment their tests need, and neither skips a test because of the machine it runs on, a machine that cannot run a test failing it instead.
+> - `PLX-Repo/VerbSemantics`: The verbs MUST achieve what their names promise: `dev` takes a fresh checkout to a running development environment; `build` produces the production artifact; `check` runs every static check, lint and compile included, and nothing that executes the code under test; `test` runs `check` first and then every test that lives beside the code, needs no built app and runs on any platform; `e2e` runs, after `build`, the suites that need the built app, and does not run `test`; `test` and `e2e` each provide whatever environment their tests need, and neither skips a test because of the machine it runs on, a machine that cannot run a test failing it instead.
 > - `PLX-Repo/FreshCheckout`: Every verb MUST succeed from a fresh checkout; installing dependencies and building internal workspace packages first is the repo's own business, never the caller's.
 > - `PLX-Repo/OperatorBoundary`: Whatever operates on a repo without having written it, the pipeline first, MUST reach it only through the standard verbs and the image build of `PLX-App/Dockerfile`.
 
@@ -80,7 +79,7 @@ They are deliberately stack-neutral: `check` and `test` subsume what a JS/TS rep
 
 `check`, `test`, `build` and `e2e` are an order of gates, each worth running only once the one before it passed.
 The order is kept by the verbs themselves and by the pipeline's jobs, never by the stack's task graph, which holds only what one task needs of another's output.
-`test` runs `check` first (`PLX-Repo/SubVerbs`), so that the one verb answers both of the gates a push and the pipeline's first job ask, and a caller cannot run the tests of code that does not compile.
+`test` runs `check` first (`PLX-Repo/VerbSemantics`), so that the one verb answers both of the gates a push and the pipeline's first job ask, and a caller cannot run the tests of code that does not compile.
 `e2e` builds what its suites need and runs them, and does not run `test`: the pipeline runs `e2e` as a job of its own after `test` passed, and run by hand it answers its own gate alone.
 `test` holds every test that needs nothing but the code and the environment it provides, a database among them; it is one tier, with no split into unit and integration tests, and a package may keep finer scripts for its own use.
 `e2e` holds what needs the app built and started, which is why it comes after `build` and why the pipeline runs it on a larger machine ([§ 8 PLX-Delivery](../approaches/delivery.md)).

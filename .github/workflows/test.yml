@@ -1,9 +1,9 @@
 name: test
 
-# Mounts the test verb on every push (§ 2 PLX-Delivery): the requirements
-# check over the map and every module, which `mise test` runs first, the same
-# `mise test` the pre-push hook runs, through the shared `check` mount with
-# the verb as its task. Every push includes the update bot's branches, whose
+# Mounts the test verb on every push (§ 2 PLX-Delivery): `mise test`, which
+# runs `check` first, the requirements check over the map and every module and
+# `plx doctor`, the same `mise test` the pre-push hook runs, through the
+# shared `check` mount with the verb as its task. Every push includes the update bot's branches, whose
 # pull requests merge unattended only once a check is green.
 
 on:

@@ -12,8 +12,8 @@ hooks {
   }
   ["pre-push"] {
     steps {
-      ["verify"] {
-        check = "mise verify"
+      ["test"] {
+        check = "mise test"
       }
     }
   }

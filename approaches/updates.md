@@ -110,7 +110,7 @@ The preset lists that commit's author in `gitIgnoredAuthors`, so a branch the ve
 
 ## § 3 Templates
 
-> - `PLX-Updates/FromTemplates`: A tenant's repos SHOULD be generated from the templates: app repos from `repo-turbo`, apps within them from `app-nextjs`, the operations repo from `repo-operations`, and each repo with `updates` beside its repo template.
+> - `PLX-Updates/FromTemplates`: A tenant's repos SHOULD be generated from the templates: app repos from `repo-turbo`, apps within them from `app-nextjs` and their end-to-end suites from `e2e-playwright`, the operations repo from `repo-operations`, and each repo with `updates` beside its repo template.
 > - `PLX-Updates/Interval`: The interval a tenant sets SHOULD NOT exceed 30 days.
 
 Scaffolding is the last resort, chosen per artifact in three tiers, and a generated repo is where the tiers meet.
@@ -139,6 +139,7 @@ A repo's markers are its configuration (§ 1.4 PLX), and `plx update` brings eve
 It merges what the templates changed between the two versions into the unit's files, each version's side rendered by that version's own engine and templates ([§ 3 PLX-CLI](cli.md)), so that an engine change never passes for a template change.
 What the repo sees is the merge: a local edit stays, a conflict stays in its file between markers, a file the version drops is gone where the repo never edited it and kept where it did, and a file the repo deleted stays deleted.
 The root marker names the new version, and the markers gain the defaults of questions the version makes applicable.
+They lose the answers of questions that no template asks or reads at the version taken, each named in the commit and in the pull request; the answer of a question that moved to a template the marker does not list stays, and the body and every other entry stay as they were.
 The `plx` pin is a line of the template's `mise.toml` and moves with the merge; where it does not, the pull request is not ready, and its body says to pin `plx` at the version by hand.
 A kept file the version drops is named in the commit message and in the pull request, since nothing in the file shows it.
 An update runs no birth command and no `mise install`: the tools serve a developer's checkout, not a pull request.
@@ -148,6 +149,7 @@ A run that takes nothing says in one line that the repo rests and why, and opens
 The maintainers open no pull request in anybody's repo.
 A pull request that needs a hand is opened as a draft where the forge offers drafts, and as an ordinary one where it does not: a unit that conflicted, a `plx` pin that did not move, or a lockfile that did not refresh.
 Its body opens with what needs the hand and names the files that hold conflict markers; when the lockfile did not refresh, it says to run `pnpm install` after resolving.
+Where the update removed answers from the markers, the body names them too.
 A pull request that needs none is opened ready for review.
 A conflict marker is a line that opens (`<<<<<<<`) or closes (`>>>>>>>`) a conflict; the separator line alone is none, since Markdown uses it for headings.
 `plx doctor` reports every tracked file of a repo that holds one, whatever the repo's marker says.
@@ -155,7 +157,7 @@ The review is asked once, when the pull request is opened, draft or not, of the 
 
 A `plexus/<version>` branch already on origin is never moved, and the verb never pushes to it again, so a scheduled run cannot overwrite a conflict somebody is resolving; deleting the branch is how a pull is redone.
 A later run, scheduled or by hand, that finds the branch with its pull request open reads the branch as origin has it and looks for conflict markers in its tracked files; no checkout is touched.
-It rewrites the body to what still needs a hand, marks the pull request ready once no conflict marker remains, the root marker names the version and the root `mise.toml` pins `plx` at it, and makes it a draft again while any of the three fails.
+It rewrites the body to what still needs a hand, still naming the answers the update removed, marks the pull request ready once no conflict marker remains, the root marker names the version and the root `mise.toml` pins `plx` at it, and makes it a draft again while any of the three fails.
 It leaves the lockfile to the human and to the repo's CI.
 Whether a pull request is ready is read from its draft state and the branch, never from its body, so an edited body changes nothing a later run does.
 While any of them fails, the run's summary says so and the run fails.
@@ -208,22 +210,23 @@ Who writes which key of a marker is § 1.4 PLX's.
 
 A version that moves files from one template to another says so in its release notes.
 Whoever takes it adds the template to `templates` on the update's branch and runs `plx apply` there before the pull request is merged.
+The answers of the questions that moved stay in the marker meanwhile, and `plx doctor` names them until the template is added.
 
 An update can be done by hand with the engine alone, since `plx-template` knows nothing of Plexus.
 Render the templates of the version the unit is on with its answers as JSON (its marker's keys but the three reserved ones, and for a nested unit the root marker's beside them) into one empty directory, render those of the version it takes into another, and merge the two into the unit: `plx-template render` twice and `plx-template merge` once.
 The header of `plx-template`'s source shows the three commands.
-What `plx update` adds is reading the markers, fetching each version's templates and engine, writing the version and the defaults into the markers, and the pull request.
+What `plx update` adds is reading the markers, fetching each version's templates and engine, writing the version and the defaults into the markers, removing the answers the version no longer asks, and the pull request; an update by hand deletes those answers too.
 
 
 ## Maintaining
 
-The templates, `repo-turbo`, `app-nextjs`, `repo-operations` and `updates` under `templates/` of `tooling`, carry the Plexus version like the rest of the tooling (§ 1.5 PLX): the standard defers the concrete toolchain arrangement to them, so they are arrangement authorities, not conveniences.
+The templates, `repo-turbo`, `app-nextjs`, `e2e-playwright`, `repo-operations` and `updates` under `templates/` of `tooling`, carry the Plexus version like the rest of the tooling (§ 1.5 PLX): the standard defers the concrete toolchain arrangement to them, so they are arrangement authorities, not conveniences.
 Each is a directory: a manifest, `template.yml`, declaring its questions, the answers it reads from another template, its born-once files and its birth commands, and below `files/` the files it renders.
 `tooling/templates/updates` ships `plx-update.yml` and `renovate.json`; `plexus-ms/libraries` is generated from `repo-turbo` (answer `publishes_packages`) with `updates` beside it and takes its arrangement like a tenant's web repo.
 `tooling` ships `plx new`, `plx apply`, `plx update` and `plx changeset`, the engine `plx-template`, the reusable `_plx-update.yml` and `_changeset.yml`, and the shared Renovate preset under `renovate/`.
 
-`tooling`'s `e2e` creates each template as a newborn with `plx new`, birth commands included, and runs the newborn's own verbs; `mise ship` runs the same first.
-A repo template is created with `updates` beside it, and the app template as an app inside a newborn repo of `repo-turbo`.
+`tooling`'s `e2e` creates each template as a newborn with `plx new`, birth commands included, and runs the newborn's own verbs and the doctor of the build over it; `mise ship` runs `build` and `e2e` first.
+A repo template is created with `updates` beside it, the app template as an app inside a newborn repo of `repo-turbo`, and `e2e-playwright` as the suite of such an app.
 The newborns install the `@plexus-ms` packages of the checkout's own build, not the published ones, so the `plx` a newborn runs is the one being cut.
 
 The three tiers decide where a new artifact goes:

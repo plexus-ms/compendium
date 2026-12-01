@@ -50,7 +50,7 @@ The ops verbs are mounted on the forge by the thin reusable workflows next to th
 The workflows carry no logic, only the mounts.
 
 `plx-ci` carries the CI verbs ([§ 8 PLX-Delivery](delivery.md)), at the Plexus version from the same repo.
-Every strategy runs `registry`, `plan`, `build`, `test`, `publish` and `report`, which read the strategy, the registry and the overlay from `CI_STRATEGY`, `CI_REGISTRY` and `CI_OVERLAY`.
+Every strategy runs `plan` and `publish`, which read the strategy and the overlay from `CI_STRATEGY` and `CI_OVERLAY`.
 Under `hybrid` the instances have verbs of their own, `hybrid create-instances`, `destroy-instances` and `sweep-instances`.
 Each is one line of a reusable workflow and runnable by hand with the same keys in the environment.
 It is a package of its own so that the CI of one tenant can change without moving every tenant's `plx`, and so that an operations repo, which builds nothing, carries only the base.
@@ -82,7 +82,7 @@ Three things a shell-script surface cannot do are answered by the same tool.
 **One parser instead of four.**
 The marker (§ 1.4 PLX), a module's frontmatter (§ 1.3 PLX), the app record in a tenant's inventory ([§ 3 PLX-Platform](platform.md)) and the labels in `compose.yaml` ([PLX-App](../contracts/app.md)) are formats that several verbs read.
 Read by separate awk or sed, they form an unwritten contract: a quoted value, an indented list or a reordered key breaks one reader silently.
-`@plexus-ms/lib` holds one reader of the marker, which reads its frontmatter as configuration, the module frontmatter and the inventory record, one line-based editor of frontmatter, one editor that sets keys in a marker's frontmatter and leaves every other byte a human wrote as it was, and one detector of conflict markers.
+`@plexus-ms/lib` holds one reader of the marker, which reads its frontmatter as configuration, the module frontmatter and the inventory record, one line-based editor of frontmatter, one editor that sets and removes keys in a marker's frontmatter and leaves every other byte a human wrote as it was, and one detector of conflict markers.
 The compose file is parsed for one fact only, whether the app service declares a healthcheck, which the deploy verb refuses to go without.
 Everything else the verb needs of it, it asks the running container, which is reality rather than a parse.
 

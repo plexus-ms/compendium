@@ -18,13 +18,13 @@ No tenant's identifiers, bucket names or key ids appear here, since those are su
 
 The strategy needs a provider that bills per second, in EUR, has an API that creates a Debian instance with user-data in one call, and runs Docker on a plain VM.
 Exoscale meets all four; the rejections below are the measurements that ruled the others out.
-It also credits every running instance with outbound traffic (1.42 GiB per hour of runtime into the organisation's pool), which covers the layer traffic of a build.
+It also credits every running instance with outbound traffic (1.42 GiB per hour of runtime into the organisation's pool).
 
 - Instance limit: 20 across all zones for a new organisation; types up to `cpu.huge` and `standard.huge`.
 - `cpu.extra-large` (8 vCPU, 16 GB) costs €0.23 per hour, billed per second; a 100 GB disk €0.02 per hour, billed also while the instance is stopped.
-  `cpu.huge` (16 vCPU, 32 GB) costs exactly twice that, so it would have to halve every build and test to break even.
-  A build bound by its single-threaded steps and a test suite bound by its browser will not, so the large jobs run on `cpu.extra-large`; the speed-up is unmeasured.
-- Object storage bills egress to the internet per gigabyte; traffic between an instance and a bucket of the same zone does not count, which is why the builders and the registry bucket share one zone.
+  `cpu.huge` (16 vCPU, 32 GB) costs exactly twice that, so it would have to halve every `e2e` job, an app's build and its suites, to break even.
+  A build bound by its single-threaded steps and a suite bound by its browser will not, so the large jobs run on `cpu.extra-large`; the speed-up is unmeasured.
+- Object storage bills egress to the internet per gigabyte; traffic between an instance and a bucket of the same zone does not count, which is why the instances and the cache buckets their jobs read and write belong in one zone.
 
 
 ## § 2 Boot times
@@ -99,7 +99,9 @@ A role per credential, each able to do nothing else, and the daily set separated
 |---|---|---|
 | launch (`plan`, `cleanup`, `housekeeping`) | `create-instance`, `list-instances`, `get-instance`, `delete-instance`, `stop-instance` (keeping a stalled instance), `list-templates`, `get-template`, `list-instance-types`, `get-instance-type`, `list-security-groups`, `get-security-group`, `get-operation` | `create-security-group` once; `register-ssh-key` and `delete-ssh-key` only while the CLI's single-use key is in use (§ 3) |
 | self-delete, from user-data | `list-instances` (the CLI resolves an instance by listing, even by id), `get-instance`, `delete-instance`, `get-operation` | none |
-| storage | object reads and writes on the Turbo bucket and the two current registry buckets, `create-bucket` and `delete-bucket` for the weekly rotation | the Turbo bucket and its lifecycle rule, the first registry bucket |
+| storage, CI's caches (`test`, `e2e`, `publish`) | object reads and writes on the shared and the trusted cache bucket | the two cache buckets and their lifecycle rules |
+| storage, the shared cache (a development machine, a cloud session) | object reads and writes on the shared cache bucket alone | none |
+| storage, the runner host's registry pair | object reads and writes on the pair's weekly buckets, `create-bucket` for the week's bucket | none |
 
 Whether IAM can restrict the self-delete role to instances carrying a label is unverified; today it can delete any instance of the organisation.
 
@@ -109,9 +111,7 @@ Whether IAM can restrict the self-delete role to instances carrying a label is u
 - OVH Public Cloud: 91–351 s from create to cloud-init done, and HTTP 503 from the network API during the trial.
 - Hetzner Cloud: billed per started hour, which defeats a three-minute instance.
 - GARM as the runner orchestrator: no Exoscale provider, and a public stateful service to operate.
-- A persistent build VM or a remote BuildKit daemon: idle cost, and memory contention between apps' builds.
-- A persistent registry instance on a private network: unreachable from the forge-hosted jobs that look tags up and copy.
-- A managed registry at another provider: cross-provider egress on every cache pull and push.
+- A persistent machine at the provider for the large jobs: idle cost, and memory contention between apps' builds.
 - Providers billing in USD, and platforms without Docker.
 
 

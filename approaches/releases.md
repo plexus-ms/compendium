@@ -57,7 +57,7 @@ The tag is made last, once every deploy of the release is green, together with a
 A version therefore names a state of production that happened, and a re-run of a failed deploy reaches the tag with the same number.
 The release notes are the subjects of the commits since the previous version, merge commits left out, and the Release stays editable.
 
-The release job of a repo with display versions runs one at a time per branch and is never cancelled, so that two pushes to `main` do not take the same number.
+The `publish-deploy` job of a repo with display versions runs one at a time per branch and is never cancelled, so that two pushes to `main` do not take the same number.
 
 
 ## § 3 What a deployment shows
@@ -121,7 +121,7 @@ A repo that turns display versions on without a usable `major` fails at its firs
 ## § 6 Taking it
 
 Display versions are the answer `display_versions` of the app repo's template, and the default is no.
-With it, the release job asks the release workflow for display versions, runs one at a time, and holds the permission to write the tag and the Release.
+With it, the `publish-deploy` job asks `_publish-deploy.yml` for display versions, runs one at a time, and holds the permission to write the tag and the Release.
 `major` is a question of the same template, asked when display versions are on: a number, 1 or higher, and 1 unless answered.
 A repo born with the answer has `major: 1` in its marker, and a repo that turns the answer on later gets the same line from `plx apply` ([§ 3 PLX-Updates](updates.md)).
 
@@ -137,8 +137,8 @@ Nothing computes a version from git on a developer's machine: a checkout seldom 
 
 `plx-ci display-versions` computes the display versions and the version a production release cuts, and `plx-ci tag-display-version` makes the tag and the Release; the header of their source in `tooling` states how both are read from the tags and the registry.
 `plx deploy` pins the two values and leaves them out of its comparison ([PLX-CLI](cli.md)).
-The reusable workflow `_release.yml` mounts them behind its input `display-versions` and hands the commit to every deploy.
-The template `repo-turbo` asks the two questions and writes the release job; `app-nextjs` ships the two lines of the compose file.
+The reusable workflow `_publish-deploy.yml` mounts them behind its input `display-versions` and hands the commit to every deploy.
+The template `repo-turbo` asks the two questions and writes the `publish-deploy` job; `app-nextjs` ships the two lines of the compose file.
 
 The module shows what a release is and never decides one: what is built, published and deployed stays keyed by content and by commit ([§ 3 PLX-Delivery](delivery.md)).
 A change that makes a deploy depend on a display version has left this module's fence.

@@ -306,7 +306,7 @@ The structural conventions are self-policing, and the machinery is small:
 - A standard module carries its requirements as named `> - ` lines under numbered headings (§ 1.3); blockquotes are reserved for them.
 - A module below standard maturity carries neither keyword nor blockquote.
 - `plx requirements` checks all of that over the map and every module, validates module frontmatter, checks that every section and requirement name a page cites exists, and prints a module's requirement lines on demand.
-  `mise check` runs it; the pre-commit hook runs `mise check` when a page, `mise.toml`, `hk.pkl` or `PLEXUS.md` changes, and the pre-push hook runs `mise test`, which runs `check` first.
+  `mise check` runs it; the pre-commit hook runs `mise check` when the map, a contract, an approach, `mise.toml`, `hk.pkl` or `PLEXUS.md` changes, and the pre-push hook runs `mise test`, which runs `check` first.
   It writes no file: there is no generated requirements list to keep current.
 - Section numbers are append-only within a major version; insertions wait for a major.
 - Module pages live at `contracts/<slug>.md` or `approaches/<slug>.md`, the folder being the kind (§ 1.3), and a new module is added to the map section that owns its concern in the same commit.
@@ -488,7 +488,7 @@ More approaches to background jobs and centralized orchestration may follow in t
 
 ## § 6 Delivery
 
-From a verified commit to a running container or a published package: three verbs, the workflows that mount them, branches and promotion, and what happens when a deploy fails.
+From a tested commit to a running container or a published package: four jobs made of the repo's verbs and the ops verbs, the workflows that mount them, the caches they share, branches and promotion, and what happens when a deploy fails.
 One module covers the span, [PLX-Delivery](../approaches/delivery.md); the subsections below point into it.
 
 ### § 6.1 Branch model
@@ -502,7 +502,7 @@ Revisited when a second tenant runs the environment record, which is also when P
 
 ### § 6.2 Deployment and promotion
 
-The app is the unit of deployment, the repo the unit of promotion: a merge deploys exactly the apps whose sources changed, and promotion is the whole repo, never selective.
+The app is the unit of deployment, the repo the unit of promotion: a merge builds exactly the apps whose sources changed and restarts only those whose image or compose file changed, and promotion is the whole repo, never selective.
 [§ 3 PLX-Delivery](../approaches/delivery.md).
 
 ### § 6.3 Verbs, workflows and the pipeline

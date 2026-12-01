@@ -60,7 +60,7 @@ The template ships it ([PLX-Updates](updates.md)), and staying current with the 
 
 ## § 2 Tasks and their hashes
 
-Each verb delegates to the Turbo task of its name, and `turbo.json` holds one rule for the edges between tasks: a task depends on another only when it needs that task's output.
+Each verb delegates to the Turbo task of its name, and `turbo.json` holds one rule for the edges between tasks, with one exception: a task depends on another when it needs that task's output, and a suite's `check` also follows the checks of what it imports (§ 3).
 `check`, `test` and `build` depend on `^build`, the builds of the workspace packages they import, since an internal package's `dist/` is a build product and never a commit; that is what makes every verb answerable from a fresh checkout.
 `e2e` depends on the build of the app it tests, which a suite reaches as a workspace dependency (§ 3).
 No task depends on another to keep an order of gates: `test` does not depend on `check`, and `e2e` not on `test`.
@@ -81,10 +81,12 @@ The build ID of an app from `app-nextjs` is the hash of its `build` task, which 
 ## § 3 E2E suites
 
 An app's end-to-end suite is a workspace package of its own at `e2e/<app>`, generated from the template `e2e-playwright`, whose one question `app` names the app's package.
-The suite's package, `<app>-e2e`, lists the app as a workspace dependency and has one script, `e2e`; `mise e2e <app>` reaches it by the app's name.
-Its own `turbo.json` gives its `check` and `test` no dependencies, so that the `test` job builds no app for a suite, and its `e2e` keeps the root's dependency on the app's build.
+The suite's package, `<app>-e2e`, lists the app as a workspace dependency and has two scripts, `check` and `e2e`; `mise e2e <app>` reaches it by the app's name.
+Its `check` type-checks the specs, `setup.ts`, `run.ts` and what they import of the app, on the app's TypeScript base, and the root `check` runs it with every other; it needs no built app.
+The suite's `tsconfig.json` maps the `@/*` alias of `app-nextjs` into the app, and an app with other aliases adds them there.
+Its own `turbo.json` makes its `check` depend on the `check` of its dependencies, so that its hash moves with the app's source, and its `test` on nothing; neither builds an app, and its `e2e` keeps the root's dependency on the app's build.
 Turbo builds the app first, through that dependency, and the suite's script itself fails when the output is missing rather than build it.
-The suite's generated `setup.ts` starts the app as its image runs it, a copy of the build output as the standalone server, never `next start` or the development server, and before it what the app's run needs: for an app with a `migrate` or a `seed` script, a throwaway PostgreSQL (§ 4), whose address it hands to the app and the specs as `DATABASE_URL`; comments through the file say each step.
+The suite's generated `setup.ts` finds the app's directory in `node_modules`, as Node finds a package, and starts the app as its image runs it, a copy of the build output as the standalone server, never `next start` or the development server, and before it what the app's run needs: for an app with a `migrate` or a `seed` script, a throwaway PostgreSQL (§ 4), whose address it hands to the app and the specs as `DATABASE_URL`; comments through the file say each step.
 What else the app's run needs is said in `run.ts`, the suite's one file of the repo's own, which `setup.ts` calls once the server's port is picked: environment for migrate, seed, the server, every further process and the specs; environment for the server alone; settings of the PostgreSQL server; and further processes started from the same output on ports of their own.
 `DATABASE_URL`, `PORT`, `HOSTNAME`, `PLX_E2E_BASE_URL` and `NODE_ENV` are the setup's to give, and a `run.ts` that sets one fails the run, as does a further process that exits before the specs end.
 A suite imports nothing from the app's directory by relative path: it seeds through the app's `seed` entry point or through a workspace package, so that what it reaches of the app is what the app exposes.

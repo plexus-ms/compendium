@@ -56,7 +56,7 @@ Hand-run, `publish` publishes what it is pointed at.
 > - `PLX-Delivery/NoWorkflowLogic`: A tenant repo MUST NOT carry logic in workflow YAML.
 
 The templates generate the workflows, and the reusable workflows they call live in `plexus-ms/tooling`, named with a leading underscore and referenced by the version tag.
-With them every repo runs `test` on every pull request, tested as the merge result, in a workflow `on_pr`, and a change to nothing but Markdown starts no run.
+With them every repo runs `test` on every pull request, tested as the merge result, in a workflow `on_pr`; in an app repo and the operations repo a change to nothing but Markdown starts no run.
 
 | Repo, template | Workflows | Under which answers |
 |---|---|---|
@@ -72,7 +72,7 @@ With them every repo runs `test` on every pull request, tested as the merge resu
 A job is a verb and is named after the verb it mounts.
 A workflow is a mount, named after the occasion that runs the verbs.
 Three occasions ask for them.
-A commit pushed to a branch of its own (`on_commit`) runs `test`, so that a failing check or test is known before a pull request exists and nothing is built for work in progress; after a push whose hook ran the same `test`, the job replays it from the shared cache (§ 8).
+A commit pushed to a branch of its own (`on_commit`) runs `test`, so that a failing check or test is known before a pull request exists and nothing is built for work in progress; where the developer's machine writes the shared cache, a push whose hook ran the same `test` costs the job a replay (§ 8).
 A pull request (`on_pr`) runs `test`, then the plan and the `e2e` of each app with work, on the merge result rather than the branch tip; it builds no image and needs no Docker.
 A run that answers nobody is not started: a pushed branch without a pull request gets no build, and a Markdown-only change starts nothing, while the next run that does start loses nothing, since the hashes see past it.
 A push to an environment branch (`on_push`) asks whether the content may ship: `test`, the plan and the `e2e` of each app with work, then `publish` and `deploy` into the branch's environment, `main` into production and `develop` into staging (§ 3).
@@ -182,23 +182,21 @@ An app's image is a copy of the output its `build` left, pushed to the tenant's 
 It lives under the tenant's own organisation and is pushed with the repo's own forge token, never with a token that crosses an organisation.
 An app's image is made once per content, by `publish`, after the run's `test` and `e2e` jobs passed on the same content:
 
-- `e2e` builds the app through Turbo against the trusted cache, which then holds the output, and runs the app's suites against it (§ 1); it builds an app without a suite all the same, so that the output its `publish` needs is there.
-- `publish`, where the forge registry holds no `build-<hash>` for the app, removes the app's output directory, restores it from the trusted cache by running the app's `build`, refuses an output whose build ID is not the hash, builds the image from the app's Dockerfile with that output as its context, and pushes it as `build-<hash>` and `<sha>`; where the trusted cache misses, that `build` builds the app in the publish job.
+- `e2e` builds the app against the trusted cache, which then holds the output, and runs the app's suites against it (§ 1); it builds an app without a suite all the same, for its `publish`.
+- `publish`, where the forge registry holds no `build-<hash>` for the app, makes the image from a fresh restore of that output, or from a pruned context (below), and pushes it as `build-<hash>` and `<sha>`.
 - `publish`, where `build-<hash>` exists, adds `<sha>` to it and builds nothing.
 
-The plan says what an image is made from: the build output for an app whose marker lists `app-nextjs`, a pruned context for every other app (below).
-`publish` builds through the runner host's BuildKit service where the job has `BUILDKIT_HOST`, which the runner role gives every slot (§ 8), and through the runner's own Docker where it has not, as on the forge's runners.
-Either way the image is built for linux/amd64, with no layer cache, and its manifest holds the image and nothing else.
+The plan says which of the two an image is made from, by whether the app's marker lists `app-nextjs`.
+`publish` builds for linux/amd64, through the runner host's BuildKit service where the job has `BUILDKIT_HOST` (§ 8) and through the runner's own Docker elsewhere, and keeps no layer cache of its own in a registry.
+The headers of `publish.ts` and `build.ts` of `plx-ci` state the steps, the checks on the restored output and what the image's manifest holds.
 
 `<hash>` is Turbo's hash of the app's `build` task, which is also the build ID inside the image, and `<sha>` is the reference a deploy takes.
 The hash is what `plan` looks up, so a lockfile change or a force-push rebuilds nothing whose inputs did not change, and a change to tests alone publishes nothing new, since test files are not inputs of `build` ([§ 2 PLX-JS](js.md)).
 The registry is the one place that says whether an image exists: the image is no Turbo task, so the cache and the registry cannot disagree, and the arrangement holds for a stack without Turbo.
-Nothing records that an image was tested: `publish` runs only after the `test` job and every `e2e` job of the same run, so an image in the registry passed `test` and `e2e` for its content (`PLX-Delivery/ReleaseVerified`).
+That an image in the registry passed `test` and `e2e` for its content is the order of the jobs, and nothing records it (§ 1).
 Nothing starts the image or its compose file before the staging deploy either; the deploy's healthcheck and rollback are the image's check (§ 6).
 
-The build happens outside Docker, where the `e2e` job ran it, and the Dockerfile of `app-nextjs` only copies the one directory it left into the runtime base image, a Debian slim image pinned by digest ([§ 7 PLX-App](../contracts/app.md)).
-What *build* means is encoded once, in the task graph, and the image cannot differ from what `e2e` tested.
-The build output carries the native modules of the machine that built it, and the platform is part of the build's hash, so an output built on one platform is never restored into an image for another.
+The build happens outside Docker, in the `e2e` job, and the Dockerfile of `app-nextjs` only copies the one directory it left into a Debian slim base pinned by digest ([§ 7 PLX-App](../contracts/app.md), [§ 3 PLX-JS](js.md)), so the image cannot differ from what `e2e` tested.
 CI gives the build the app's server-actions key, read from the vault item `app_<name>`.
 The key is no input of the hash and lies in plain text in the output, so in the trusted cache and in every image; development machines never get it, and a new key is taken together with a change that moves the build hash.
 The same hash restores the same output from the cache; two builds that miss it are not byte-equal, and differ in Next's preview-mode keys, prerendered pages and traces.
@@ -207,7 +205,7 @@ Publishing for one platform (amd64) is the default; multi-arch is a deferred dec
 An app whose Dockerfile is not from the template builds itself, in stages, from a context that `turbo prune --docker` makes, so that its image is independent of the other apps' dependencies; `plx-ci` completes the pruned context to the layout of the repo root, and its source in `tooling` states how.
 The app's server-actions key reaches such a build as a BuildKit secret, never as a build argument.
 Such an app without a suite gets no `e2e` job, and its `build` verb does not run in CI.
-Such a build runs on the runner host's BuildKit service under `on-prem` and `hybrid`, whose layer cache every job of the host shares (§ 8).
+Such a build runs on the runner host's BuildKit service under `on-prem` and `hybrid`, whose own layer cache every job of the host shares (§ 8).
 Its Dockerfile therefore bakes no secret into a layer, and a step that reads a secret through a mount may be served from the cache of another job's build, made with that job's secret.
 
 Images accumulate in the forge's registry unboundedly, each under its commit, which rollback and re-deploys rely on.
@@ -403,25 +401,24 @@ While a runner host or the cloud is down, the way back is one repo variable, `CI
 **The caches** are Turbo's remote cache, which replays a task whose inputs did not change from an earlier run on any machine that writes the same cache.
 Each tenant keeps two buckets for it, and the verb decides which one a task reads and writes:
 
-- the shared bucket, `<owner>-ci-turbo`, holds `check` and `test`, and is written by CI and by every development machine and cloud session of the tenant;
+- the shared bucket, `<owner>-ci-turbo`, holds `check` and `test`, written by CI and by every development machine and cloud session of the tenant, and the `build` and `e2e` of those machines, which CI never reads;
 - the trusted bucket, `<owner>-ci-turbo-trusted`, holds `build` and `e2e`, and is written by CI alone (`PLX-Delivery/TrustedCache`).
 
 A build output in the trusted bucket ships: `publish` makes the image from it, and nobody reads it on the way.
 So nothing restored from the shared bucket may enter a build that is written to the trusted bucket or shipped.
-In CI, `test` and `e2e` are separate jobs, each from a fresh checkout; the `test` job reaches the shared bucket alone, and the `e2e` and `publish` jobs reach the trusted bucket alone.
+In CI, `test` and `e2e` are separate jobs, each from a fresh checkout; the `test` job reaches the shared bucket alone, and the plan, the `e2e` and the `publish` jobs reach the trusted bucket alone.
 CI is the boundary of the trusted bucket, and the jobs of a pull request are inside it: a pull request's `e2e` reads and writes the trusted bucket as a push to an environment branch does, under the hashes of the content it builds.
-A pull request from a fork gets no secrets, and so no key to either bucket.
-Outside CI no machine holds the trusted keys, so a development machine runs every verb against the shared bucket, `build` and `e2e` included, which is how a developer's build is cached; CI never reads `build` or `e2e` from there.
-A pass on a development machine therefore spares CI its `check` and `test`, never its `build` and `e2e`.
-The mise tasks call Turbo through `turbow`, a script `repo-turbo` renders into the repo, which chooses the cache by the verb and by whether it runs in a job of the forge (`GITHUB_ACTIONS=true`, not `CI` alone), so the same command does the right thing on a development machine and in CI.
+A pull request from a fork gets no secrets, so no key to either bucket and no server-actions key, and its `e2e` job ends red where it reads that key.
+Outside CI no machine holds the trusted keys, so a pass on a development machine spares CI its `check` and `test`, never its `build` and `e2e`.
+The mise tasks call Turbo through `turbow`, a script `repo-turbo` renders into the repo, which picks the cache by the verb and by whether it runs in a job of the forge, so the same command does the right thing on a development machine and in CI; its header states the cases.
 A machine reaches a bucket through a cache server on loopback.
-On a development machine that is a long-lived server without a token, on `127.0.0.1:8585` unless `PLX_TURBO_SHARED` names another; a verb that finds none answering runs without a remote cache and says so in one line.
-In CI it is a server for the length of the job, started by the step `turbo-cache` of `tooling` on a free port with a token minted for the job, since the slots of a runner host share the host's loopback; a job starts the shared server or the trusted one, never both.
-In a job, `build` and `e2e` read and write the trusted cache and no local cache, so that nothing a run of `test` left on the machine enters a trusted build.
-`TURBO_TEAM` is the repo's `<owner>-<repo>` on every machine, taken from `origin`, so that CI and a development machine find each other's entries; a team is a name inside a bucket, not access control, and whoever reaches a bucket's server can name any team in it.
+On a development machine that is a long-lived server without a token, on `127.0.0.1:8585` by default, which the tenant runs, since no template installs it; without one answering, a verb runs without a remote cache and says so.
+In CI it is a server for the length of the job, with a token minted for it, started by the step `turbo-cache` of `tooling`, one cache per job and never both.
+In a job, `build` and `e2e` use the trusted cache and no local cache, so that nothing a run of `test` left on the machine enters a trusted build.
+`TURBO_TEAM` is the repo's `<owner>-<repo>` on every machine, so that CI and a development machine find each other's entries; it keeps a tenant's repos apart inside a bucket and is no access control.
 The cache is on for every repo generated from `repo-turbo`, package repos included, and depends on no other answer.
 No job fails over its cache: a job whose cache cannot be set up, for want of the vault's item or of a server that came up, runs without that remote cache and warns on the run, and a tenant that keeps no bucket gets that warning on every run.
-Turbo runs every task when its cache server does not answer, so a green job shows that the tasks passed, not that the cache was reached.
+When its cache server does not answer, Turbo warns and runs the tasks, so a green job shows that the tasks passed, not that the cache was reached.
 Cache artifacts are not signed: who can write a bucket decides what it holds.
 
 **The overlay** is how `deploy` reaches an app host that has no public SSH.
@@ -455,7 +452,7 @@ Its cache and its memory are bounded, and every build in flight shares that memo
 The slots register at one repository, or at the organisation in a runner group, so that every repo of the tenant uses them.
 The operations repo's `deploy` and `housekeeping` need a slot as much as an app repo's jobs do, and on a forge plan without runner groups the organisation's default group serves every private repo.
 A change to what a slot runs, its registration, its image, its limits, restarts the slots on the next playbook run, which a job in flight on the host does not survive; a change to the BuildKit service restarts it, and fails a `publish` in flight.
-The role also runs the registry pair that the workflows of earlier Plexus versions use, on `:5000` and `:5001` against the weekly buckets `<owner>-ci-registry-<YYYY-wWW>`, which its hourly housekeeping creates; `actions_runners_registry` turns it off on a host that serves no repo on such a version.
+The role also runs a pair of registries on `:5000` and `:5001` against weekly buckets `<owner>-ci-registry-<YYYY-wWW>`, which its hourly housekeeping creates; no workflow of the templates uses them, and `actions_runners_registry` turns them off.
 Where the runner host shares a hypervisor with production, CI is down whenever production is, and the fix that would rescue production cannot pass it.
 The deploy verb being hand-runnable and the fallback being one variable away is what makes that acceptable.
 

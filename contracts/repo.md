@@ -35,7 +35,7 @@ A repo is bound by this contract by being a repo; the marker does not list the c
 > - `PLX-Repo/HooksDelegate`: Git hooks SHOULD delegate to mise tasks.
 > - `PLX-Repo/NoTaskGraph`: mise tasks MUST NOT encode cross-project ordering.
 
-`plx doctor` checks of `PLX-Repo/Hooks` that `hk.pkl` wires a pre-commit hook and a pre-push hook, not what either runs.
+`plx doctor` checks of `PLX-Repo/Hooks` that `hk.pkl` wires a pre-commit hook and a pre-push hook, written literally in its `hooks` block, not what either runs.
 
 Plexus mandates the language-neutral [mise-en-place](https://mise.jdx.dev/) for toolchain management and [hk](https://hk.jdx.dev/) for git-hook wiring, and these are the two tools this contract names.
 Both are required rather than suggested defaults because the contract's whole point is one executable answer to "how do I run you".
@@ -50,7 +50,7 @@ mise knows nothing of a workspace's dependency edges and every ecosystem already
 That delegation is one line in one task, which makes it the deliberate swap point: a repo that outgrows its orchestrator changes the line behind the verbs, and nothing above them.
 hk configuration (`hk.pkl`) is likewise a plumbing layer over mise tasks, which is why hooks delegate.
 The two hooks differ in what they owe.
-A commit is made often, so pre-commit owes only speed, and what runs there is the repo's: a JS/TS repo fixes the staged files' lint and then runs `check`, an operations repo lints.
+A commit is made often, so pre-commit owes only speed, and what runs there is the repo's; a toolchain module says what its template runs there ([§ 1 PLX-JS](../approaches/js.md)).
 A push is where code leaves the machine, so pre-push runs the gates the pipeline runs first, `check` and `test`.
 Where the toolchain shares a cache with CI, a pull request whose push passed them costs CI cache hits for the same questions ([§ 8 PLX-Delivery](../approaches/delivery.md)).
 Hooks self-install via the `mise.toml` `[hooks] postinstall` on the first `mise install`, with no per-repo or per-machine step; `HK=0 git …` bypasses a hook when needed.

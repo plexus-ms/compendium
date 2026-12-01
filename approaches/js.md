@@ -53,6 +53,7 @@ The update bot proposes the bump, and the lint in CI decides whether it merges.
 `biome.json` names its schema by the installed package's path, so the schema follows the pin and carries no version of its own.
 The app contract names no stack, so where it asks a stateful app for a `seed` entry point (`PLX-App/Stateful/Seed`), this toolchain spells it.
 It is a `seed` script in the app's `package.json`, run by a developer against a fresh database and never by the deploy verb.
+An app from `app-nextjs` runs its tests with `node --test`, which runs no `.tsx` file and resolves no `@/` import; an app with such tests names its own runner in its `test` script.
 The concrete arrangement, the `mise.toml`, `turbo.json`, root `package.json`, hook config, Dockerfile, is not restated here.
 The template ships it ([PLX-Updates](updates.md)), and staying current with the template *is* the conformant arrangement.
 
@@ -83,8 +84,7 @@ An app's end-to-end suite is a workspace package of its own at `e2e/<app>`, gene
 The suite's package, `<app>-e2e`, lists the app as a workspace dependency and has one script, `e2e`; `mise e2e <app>` reaches it by the app's name.
 Its own `turbo.json` gives its `check` and `test` no dependencies, so that the `test` job builds no app for a suite, and its `e2e` keeps the root's dependency on the app's build.
 Turbo builds the app first, through that dependency, and the suite's script itself fails when the output is missing rather than build it.
-The suite's setup starts the app as its image runs it: a copy of the build output, started as the standalone server on a free port of `127.0.0.1`, never `next start` or the development server, and before it what the app's run needs.
-For an app with a `migrate` or a `seed` script, that is a throwaway PostgreSQL (§ 4), the app's `migrate` run in the copy as the image runs it and its `seed` in the app, with the database's address handed over as `DATABASE_URL`.
+The suite's `setup.ts` starts the app as its image runs it, a copy of the build output as the standalone server, never `next start` or the development server, and before it what the app's run needs: for an app with a `migrate` or a `seed` script, a throwaway PostgreSQL (§ 4), whose address it hands over as `DATABASE_URL`; the file's header states the steps.
 A suite imports nothing from the app's directory by relative path: it seeds through the app's `seed` entry point or through a workspace package, so that what it reaches of the app is what the app exposes.
 A change to a spec moves the suite's `e2e` hash and leaves the app's `build` hash alone.
 The browser is installed by Playwright into its shared cache, by `pnpm exec playwright install chromium` in the suite's directory; a machine that lacks it fails the run with that command.
@@ -98,7 +98,7 @@ A server started in the directory writes caches into it, so a suite starts a cop
 
 `test` and `e2e` get a database from a real PostgreSQL server started from a binary, on every machine and in CI alike; there is no container and no emulation such as PGlite, so that a pass is the same evidence everywhere.
 A repo whose apps need one answers the question `postgres` of `repo-turbo` with an exact version.
-The template then pins the binary in the root `mise.toml` through mise's conda backend and sets `PLX_POSTGRES_MAJOR` to its major, which `test` and `e2e` declare in their `env`, so the major is part of their hash.
+The template then pins the binary in the root `mise.toml` through mise's conda backend and sets `PLX_POSTGRES_MAJOR` to its major, which `test` and `e2e` declare in their `env`, so the major is part of their hash and a change of the minor alone moves none.
 A repo without the answer has no PostgreSQL.
 A test starts and stops a throwaway cluster through `@plexus-ms/test-postgres` from `libraries`, never through code of its own: the package starts the binary first on the `PATH`, refuses a server of another major than asked, and runs the server as an unprivileged user on a machine where everything runs as root, since PostgreSQL refuses to run as root.
 The package also creates a database as a copy of a template, so that a setup which migrates once can give each test file a fresh database of its own.

@@ -88,7 +88,7 @@ An app with suites has work when its `build` or the `e2e` of any of its suites i
 What the plan cannot find out, a cache that did not answer or a job without the cache's keys, counts as work, and the plan says why in one line.
 The plan also says what each app's image is made from, its build output or a pruned context (§ 4), and, when the run is going to deploy, where each app deploys, from the operations repo's inventory ([PLX-Environment](../contracts/environment.md)); it emits the matrices.
 `e2e` fans out over the apps with work, and `cleanup` deletes whatever `plan` launched for them.
-Where a suite fails, its `e2e` job keeps the suites' `test-results/`, as generated each failed test's error, its spec's source and a snapshot of the page's text, as an artifact of the run for five days, readable by whoever can read the repository.
+Where a suite fails, its `e2e` job keeps the suites' `test-results/` as an artifact of the run for five days; the header of `_e2e.yml` says what it holds and who can read it.
 A run in which no app has work runs no `e2e` job, and its `publish` still runs.
 `test` and `e2e` are jobs of their own, each from a fresh checkout, so that nothing the shared cache restored for `test` is in the tree that `e2e` builds and writes to the trusted cache (§ 8).
 The legs stay independent in what they run: a broken app does not stop a sound one's `e2e`.

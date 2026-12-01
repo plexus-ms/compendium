@@ -82,8 +82,8 @@ The build ID of an app from `app-nextjs` is the hash of its `build` task, which 
 
 An app's end-to-end suite is a workspace package of its own at `e2e/<app>`, generated from the template `e2e-playwright`, whose one question `app` names the app's package.
 The suite's package, `<app>-e2e`, lists the app as a workspace dependency and has two scripts, `check` and `e2e`; `mise e2e <app>` reaches it by the app's name.
-Its `check` type-checks the specs, `setup.ts`, `run.ts` and what they import of the app, on the app's TypeScript base, and the root `check` runs it with every other; it needs no built app.
-The suite's `tsconfig.json` maps the `@/*` alias of `app-nextjs` into the app, and an app with other aliases adds them there.
+Its `check` type-checks the specs, `setup.ts`, `run.ts` and what they import of the app, and the root `check` runs it with every other; it needs no built app.
+The suite's `tsconfig.json` extends the app's own `tsconfig.json` through the suite's workspace link to the app and sets only what is the suite's, so the check reads the app's code with the app's aliases, target and other compiler options, and the specs meet the app's own compiler settings.
 Its own `turbo.json` makes its `check` depend on the `check` of its dependencies, so that its hash moves with the app's source, and its `test` on nothing; neither builds an app, and its `e2e` keeps the root's dependency on the app's build.
 Turbo builds the app first, through that dependency, and the suite's script itself fails when the output is missing rather than build it.
 The suite's generated `setup.ts` finds the app's directory in `node_modules`, as Node finds a package, and starts the app as its image runs it, a copy of the build output as the standalone server, never `next start` or the development server, and before it what the app's run needs: for an app with a `migrate` or a `seed` script, a throwaway PostgreSQL (§ 4), whose address it hands to the app and the specs as `DATABASE_URL`; comments through the file say each step.

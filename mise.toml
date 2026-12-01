@@ -9,29 +9,32 @@ hk = "latest"               # Git hooks
 [hooks]
 postinstall = "hk install --mise"
 
-# Contract verbs (§ 3 PLX-Repo). The compendium is prose and a checker: verify
-# is check, and the verbs it has no use for exist and pass.
-
-[tasks.verify]
-description = "Perform all steps that verify the standard: the check, then the test (a no-op)"
-run = ["mise run check", "mise run test"]
-
-[tasks.lint]
-description = "Lint the standard: no keyword outside a requirement, no requirement in the map or below standard maturity, module frontmatter well-formed; runs `plx requirements`"
-run = "plx requirements ."
+# Contract verbs (§ 3 PLX-Repo). The compendium is prose and a checker: check
+# is the requirements check and the doctor, test is check, and the verbs it has
+# no use for exist and pass.
 
 [tasks.check]
-description = "Static checks: the lint, then `plx doctor`, which holds this repo to the repo contract it documents"
-run = ["mise run lint", "plx doctor"]
+description = "Static checks: `plx requirements` (no keyword outside a requirement, no requirement in the map or below standard maturity, module frontmatter well-formed, every citation resolving), then `plx doctor`, which holds this repo to the repo contract it documents; a name is accepted and ignored, it applies to the whole repo"
+usage = 'arg "[name]" hide=#true'
+run = ["plx requirements .", "plx doctor"]
 
 [tasks.test]
-description = "No-op: the compendium is prose; there is nothing to test"
+depends = ["check"]
+description = "Run check, then the tests: the compendium is prose, so there are none; a name is accepted and ignored"
+usage = 'arg "[name]" hide=#true'
 run = 'echo "test: nothing to test in the compendium"'
 
 [tasks.dev]
-description = "No-op: the compendium is prose; edit the files"
+description = "No-op: the compendium is prose; edit the files; a name is accepted and ignored"
+usage = 'arg "[name]" hide=#true'
 run = 'echo "dev: nothing to start in the compendium"'
 
 [tasks.build]
-description = "No-op: the compendium produces no artifact; the website renders it"
+description = "No-op: the compendium produces no artifact; the website renders it; a name is accepted and ignored"
+usage = 'arg "[name]" hide=#true'
 run = 'echo "build: nothing to build in the compendium"'
+
+[tasks.e2e]
+description = "No-op: the compendium has no built app to test; a name is accepted and ignored"
+usage = 'arg "[name]" hide=#true'
+run = 'echo "e2e: nothing to test end to end in the compendium"'

@@ -5,15 +5,15 @@ hooks {
     stash = true
     steps {
       ["check"] {
-        glob = List("essentials/standard.md", "contracts/*.md", "approaches/*.md")
+        glob = List("essentials/standard.md", "contracts/*.md", "approaches/*.md", "mise.toml", "hk.pkl", "PLEXUS.md")
         check = "mise check"
       }
     }
   }
   ["pre-push"] {
     steps {
-      ["verify"] {
-        check = "mise verify"
+      ["test"] {
+        check = "mise test"
       }
     }
   }

@@ -197,8 +197,9 @@ A few files are born once: written where the unit lacks them and the render it w
 A born-once file a version of a template adds is therefore written into every unit that lacks it, one the unit deleted stays deleted, and one the template drops is kept.
 Every template's marker is one of them.
 Its body is the repo's or the app's own prose (§ 1.4 PLX), so an update that rendered it again would conflict with what was written there, and its frontmatter is `plx`'s to write, key by key.
-The app template's source, the root layout, the page and the `/healthz` route, is the other.
+The app template's source, the root layout, the page and the `/healthz` route, is another.
 The author rewrites it at once, and an update that rendered it again would fight the author's app, or add a root layout or page to an app whose route groups hold their own.
+The suite template's spec and its `run.ts`, where the app says what its run needs ([§ 3 PLX-JS](js.md)), are the last: the author's from their birth, as the generated `setup.ts` beside them is the template's and is merged.
 
 A marker's answers and its `templates` are edited by hand, and the procedure is edit, `plx apply`, commit.
 `plx apply` renders each unit whose marker changed since `HEAD`, the old side from the marker as `HEAD` has it and the new side from the working tree, both with the templates of the version the repo is on, and merges the difference into the working tree; it writes the defaults of questions that became applicable into the markers, removes no key, and commits nothing.

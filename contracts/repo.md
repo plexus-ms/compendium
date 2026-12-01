@@ -35,7 +35,7 @@ A repo is bound by this contract by being a repo; the marker does not list the c
 > - `PLX-Repo/HooksDelegate`: Git hooks SHOULD delegate to mise tasks.
 > - `PLX-Repo/NoTaskGraph`: mise tasks MUST NOT encode cross-project ordering.
 
-`plx doctor` checks of `PLX-Repo/Hooks` that `hk.pkl` wires a pre-commit hook and a pre-push hook whose tasks reach `check` and `test`, not what the pre-commit hook runs or how long it takes.
+`plx doctor` checks of `PLX-Repo/Hooks` that `hk.pkl` wires a pre-commit hook and a pre-push hook, not what either runs.
 
 Plexus mandates the language-neutral [mise-en-place](https://mise.jdx.dev/) for toolchain management and [hk](https://hk.jdx.dev/) for git-hook wiring, and these are the two tools this contract names.
 Both are required rather than suggested defaults because the contract's whole point is one executable answer to "how do I run you".
@@ -68,7 +68,7 @@ The verbs live only at the root; a per-app `mise.toml` would be a second encodin
 > - `PLX-Repo/FreshCheckout`: Every verb MUST succeed from a fresh checkout; installing dependencies and building internal workspace packages first is the repo's own business, never the caller's.
 > - `PLX-Repo/OperatorBoundary`: Whatever operates on a repo without having written it, the pipeline first, MUST reach it only through the standard verbs and the image build of `PLX-App/Dockerfile`.
 
-`plx doctor` checks of `PLX-Repo/Verbs` that the five verbs exist as root mise tasks and that no root task is named `verify`, not what they run or whether they pass.
+`plx doctor` checks of `PLX-Repo/Verbs` that `dev`, `build`, `check`, `test` and `e2e` exist as root mise tasks and that no `verify` is left, not what they run, in which order, or whether they pass.
 
 The verbs are the stack-neutral layer every repo answers, and a stack that has no use for a verb answers it with a documented no-op, never with a missing verb.
 `PLX-Repo/OperatorBoundary` binds the operating side, not the repo.

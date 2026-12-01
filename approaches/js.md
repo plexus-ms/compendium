@@ -64,7 +64,7 @@ Each verb delegates to the Turbo task of its name, and `turbo.json` holds one ru
 `e2e` depends on the build of the app it tests, which a suite reaches as a workspace dependency (§ 3).
 No task depends on another to keep an order of gates: `test` does not depend on `check`, and `e2e` not on `test`.
 That order is the mise tasks' and the workflows' ([§ 3 PLX-Repo](../contracts/repo.md)), because a task's hash takes in the hashes of the tasks it depends on: `test` on `build` would put the app's platform into the hash of `test`, and a pass on one platform would no longer count on another.
-Each verb is its own `turbo run`, since a cache setting holds for a whole invocation, and `check` and `test` never share a run with `build` and `e2e`, which read and write another cache ([§ 8 PLX-Delivery](delivery.md)).
+Each verb is its own `turbo run`, since a cache setting holds for a whole invocation, and `check` and `test` never share a run with `build` and `e2e`, which read and write another cache; the tasks run Turbo through the rendered script `turbow`, which names the cache a verb may use ([§ 8 PLX-Delivery](delivery.md)).
 
 A task's hash is what the caches key it by, so what enters it is chosen task by task.
 Test files are not inputs of `build`: the root `turbo.json` takes them out of its `inputs` by their names and directories, so a change to a test alone rebuilds nothing and deploys nothing.
@@ -79,16 +79,19 @@ The build ID of an app from `app-nextjs` is the hash of its `build` task, which 
 
 ## § 3 E2E suites
 
-An app's end-to-end suite is a workspace package of its own at `e2e/<app>`, generated from a template of its own, with the app as a workspace dependency and one script, `e2e`.
-It runs against the app's build output started as the standalone server, never against `next start` or the development server.
-Turbo builds the app first, through the suite's dependency on it, and the suite's script itself fails when the output is missing rather than build it.
+An app's end-to-end suite is a workspace package of its own at `e2e/<app>`, generated from the template `e2e-playwright`, whose one question `app` names the app's package.
+The suite's package, `<app>-e2e`, lists the app as a workspace dependency and has one script, `e2e`; `mise e2e <app>` reaches it by the app's name.
+Its own `turbo.json` gives its `check` and `test` no dependencies, so that the `test` job builds no app for a suite, and its `e2e` keeps the root's dependency on the app's build.
+Turbo builds the app first, through that dependency, and the suite's script itself fails when the output is missing rather than build it.
+The suite's setup starts the app as its image runs it: a copy of the build output, started as the standalone server on a free port of `127.0.0.1`, never `next start` or the development server, and before it what the app's run needs.
+For an app with a `migrate` or a `seed` script, that is a throwaway PostgreSQL (§ 4), the app's `migrate` run in the copy as the image runs it and its `seed` in the app, with the database's address handed over as `DATABASE_URL`.
 A suite imports nothing from the app's directory by relative path: it seeds through the app's `seed` entry point or through a workspace package, so that what it reaches of the app is what the app exposes.
 A change to a spec moves the suite's `e2e` hash and leaves the app's `build` hash alone.
-The browser is installed by Playwright into its shared cache; a machine that lacks it fails the run with the command that installs it.
+The browser is installed by Playwright into its shared cache, by `pnpm exec playwright install chromium` in the suite's directory; a machine that lacks it fails the run with that command.
 
 An app from `app-nextjs` builds into one directory that runs as it is: Next's standalone output with the static files and `public/` copied into place, and whatever the app's one-shot services such as `migrate` need ([§ 7 PLX-App](../contracts/app.md)).
 That directory is the `outputs` of the app's `build`, so a cache hit restores exactly it, and the image is a copy of it ([§ 4 PLX-Delivery](delivery.md)).
-A server started in the directory writes caches into it, so the image is made in a job of its own from a fresh restore, never from a directory a suite has served from.
+A server started in the directory writes caches into it, so a suite starts a copy, and the image is made in a job of its own from a fresh restore.
 
 
 ## § 4 The database of tests
@@ -99,12 +102,13 @@ The template then pins the binary in the root `mise.toml` through mise's conda b
 A repo without the answer has no PostgreSQL.
 A test starts and stops a throwaway cluster through `@plexus-ms/test-postgres` from `libraries`, never through code of its own: the package starts the binary first on the `PATH`, refuses a server of another major than asked, and runs the server as an unprivileged user on a machine where everything runs as root, since PostgreSQL refuses to run as root.
 The package also creates a database as a copy of a template, so that a setup which migrates once can give each test file a fresh database of its own.
+The cluster's socket lies in the temporary directory, and the operating system limits how long a socket's path may be, so `TMPDIR` is short wherever a test starts a database.
 
 
 ## Maintaining
 
 The template `repo-turbo` in `tooling` is the arrangement authority for this module: the template's `mise.toml`, `turbo.json`, `biome.json`, root `package.json`, and `hk.pkl` are the one encoding of §§ 1, 2 and 4.
-An app's own `turbo.json` of § 2 and its build output of § 3 are `app-nextjs`'s, a suite's package is its own template's, and the code that starts the cluster of § 4 is `@plexus-ms/test-postgres` in `plexus-ms/libraries`.
+An app's own `turbo.json` of § 2 and its build output of § 3 are `app-nextjs`'s, a suite is `e2e-playwright`'s, and the code that starts the cluster of § 4 is `@plexus-ms/test-postgres` in `plexus-ms/libraries`.
 A change to a section here is a change to its template in the same version.
 The shared configs a generated repo extends (`@plexus-ms/config/biome`, `/tsconfig`) are a library, published from `plexus-ms/libraries` on a version line of its own (§ 1.5 PLX); the template carries only the one-line `extends`.
 Its range lives in one place, the `plexus` catalog of `pnpm-workspace.yaml`, and every manifest says `catalog:plexus`.

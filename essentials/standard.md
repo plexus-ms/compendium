@@ -166,7 +166,9 @@ A nested marker's answers are the root marker's plus its own, and a key stands i
 Machine checks read only the frontmatter.
 
 `plx new` writes the frontmatter when it creates the unit, and `plx` never touches the body or reformats what a human wrote.
-The answers and `templates` are edited by hand and brought into the files with `plx apply` ([§ 3 PLX-Updates](../approaches/updates.md)).
+The answers and `templates` are edited by hand and brought into the files with `plx apply`, which removes no key ([§ 3 PLX-Updates](../approaches/updates.md)).
+The one answer `plx` takes out is that of a question no template asks or reads any more: `plx update` removes its entry from the frontmatter when the version it takes no longer has the question, names each key it removed in its commit and its pull request, and keeps the answer of a question that moved to a template the marker does not list.
+It removes no other key, and leaves every other entry of the frontmatter and the body as they were.
 `version` is written by `plx new` at birth and by `plx update` afterwards, never by hand.
 `deviations` and the body are the human's alone.
 
@@ -256,6 +258,7 @@ The templates in `tooling`, from which `plx new` generates a unit and by which `
 - `repo-turbo`, a tenant app repo: a Turborepo monorepo with `apps/` consuming the packages, or with `publishes_packages` a package repo.
 - `app-nextjs`, a Next.js app inside an app repo: contract-verb scripts, Dockerfile, `compose.yaml` with the contract labels.
 - `repo-operations`, a tenant's operations repo: one thin playbook per layer mounting the collection's, on request the infrastructure layer's and the CI layer's, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, the `apps/` directory and workflow for third-party apps.
+- `e2e-playwright`, an app's end-to-end suite inside an app repo: a workspace package at `e2e/<app>` that starts the app's build output and runs its specs with Playwright ([§ 3 PLX-JS](../approaches/js.md)).
 - `updates`, beside either repo template: the update bot's configuration and the workflow that runs `plx update` ([PLX-Updates](../approaches/updates.md)).
 
 The dogfood tenant `plexus` lives in its own organisation, `plexus-ms-tenant`, laid out like any tenant and bound by the contracts and the approaches it takes, not by anything in this section.
@@ -303,12 +306,12 @@ The structural conventions are self-policing, and the machinery is small:
 - A standard module carries its requirements as named `> - ` lines under numbered headings (§ 1.3); blockquotes are reserved for them.
 - A module below standard maturity carries neither keyword nor blockquote.
 - `plx requirements` checks all of that over the map and every module, validates module frontmatter, checks that every section and requirement name a page cites exists, and prints a module's requirement lines on demand.
-  `mise check` runs it, and the git hooks run `mise check` before every commit and every push.
+  `mise check` runs it; the pre-commit hook runs `mise check` when a page, `mise.toml`, `hk.pkl` or `PLEXUS.md` changes, and the pre-push hook runs `mise test`, which runs `check` first.
   It writes no file: there is no generated requirements list to keep current.
 - Section numbers are append-only within a major version; insertions wait for a major.
 - Module pages live at `contracts/<slug>.md` or `approaches/<slug>.md`, the folder being the kind (§ 1.3), and a new module is added to the map section that owns its concern in the same commit.
 
-The compendium follows the repo contract it documents: tools pinned in `mise.toml`, the five verbs, hooks through hk.
+The compendium follows the repo contract it documents: tools pinned in `mise.toml`, the five verbs, those it has no use for as no-ops that pass, hooks through hk.
 
 
 ## § 2 Organisation
@@ -504,13 +507,14 @@ The app is the unit of deployment, the repo the unit of promotion: a merge deplo
 
 ### § 6.3 Verbs, workflows and the pipeline
 
-Four jobs, each a verb: `test` (`check`, then the tests beside the code), `e2e` per app (its build and the suites that need it), `publish` and `deploy` per app.
+Four jobs, each a verb: `test` (`check`, then the tests beside the code), `e2e` per app with work (its build and the suites that need it), `publish` and `deploy` per app.
 A workflow is the occasion that mounts them, `on_commit`, `on_pr` and `on_push`: `test` on every commit, `test` and `e2e` on every pull request, all four on the environment branches.
+The plan gives an app an `e2e` job only where the trusted cache lacks its build or the `e2e` of one of its suites, so a run on content already tested launches no large machine.
 An app's image is a copy of the build output its `e2e` tested, made once per content, keyed by the hash of its build, and deployed from the registry on promotion; that it was tested follows from the order of the jobs.
 Turbo's remote caches replay a task whose inputs did not change: a shared one for `check` and `test` that development machines write as well, and a trusted one for `build` and `e2e` that only CI writes.
 The forge holds the runs and schedules the jobs, so no tenant operates a CI control plane; a tenant may operate the machines the jobs run on.
 [§§ 1 and 2 PLX-Delivery](../approaches/delivery.md).
-Where the jobs run, the forge's runners, a runner host of the tenant's own, or slots on that host with a throwaway cloud instance per app for `e2e`, is [§ 8 PLX-Delivery](../approaches/delivery.md).
+Where the jobs run, the forge's runners, a runner host of the tenant's own, or slots on that host with a throwaway cloud instance per `e2e` job, is [§ 8 PLX-Delivery](../approaches/delivery.md).
 
 ### § 6.4 Deploy semantics
 

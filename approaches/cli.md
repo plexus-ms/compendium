@@ -82,7 +82,7 @@ Three things a shell-script surface cannot do are answered by the same tool.
 **One parser instead of four.**
 The marker (§ 1.4 PLX), a module's frontmatter (§ 1.3 PLX), the app record in a tenant's inventory ([§ 3 PLX-Platform](platform.md)) and the labels in `compose.yaml` ([PLX-App](../contracts/app.md)) are formats that several verbs read.
 Read by separate awk or sed, they form an unwritten contract: a quoted value, an indented list or a reordered key breaks one reader silently.
-`@plexus-ms/lib` holds one reader of the marker, which reads its frontmatter as configuration, the module frontmatter and the inventory record, one line-based editor of frontmatter, one editor that sets keys in a marker's frontmatter and leaves every other byte a human wrote as it was, and one detector of conflict markers.
+`@plexus-ms/lib` holds one reader of the marker, which reads its frontmatter as configuration, the module frontmatter and the inventory record, one line-based editor of frontmatter, one editor that sets and removes keys in a marker's frontmatter and leaves every other byte a human wrote as it was, and one detector of conflict markers.
 The compose file is parsed for one fact only, whether the app service declares a healthcheck, which the deploy verb refuses to go without.
 Everything else the verb needs of it, it asks the running container, which is reality rather than a parse.
 

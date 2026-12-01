@@ -201,7 +201,7 @@ The app template's source, the root layout, the page and the `/healthz` route, i
 The author rewrites it at once, and an update that rendered it again would fight the author's app, or add a root layout or page to an app whose route groups hold their own.
 
 A marker's answers and its `templates` are edited by hand, and the procedure is edit, `plx apply`, commit.
-`plx apply` renders each unit whose marker changed since `HEAD`, the old side from the marker as `HEAD` has it and the new side from the working tree, both with the templates of the version the repo is on, and merges the difference into the working tree; it writes the defaults of questions that became applicable into the markers, and commits nothing.
+`plx apply` renders each unit whose marker changed since `HEAD`, the old side from the marker as `HEAD` has it and the new side from the working tree, both with the templates of the version the repo is on, and merges the difference into the working tree; it writes the defaults of questions that became applicable into the markers, removes no key, and commits nothing.
 It is how a unit adopts or drops a template: an added template's files are written, and a dropped template's files are deleted where the unit never edited them and kept, reported as conflicts, where it did.
 A born-once file of a dropped template is kept whether or not it was edited, and reported as kept.
 It runs only with the `plx` of the version the root marker names.

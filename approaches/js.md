@@ -97,7 +97,7 @@ What else the app's run needs is said in `run.ts`, which is the repo's own like 
 `DATABASE_URL`, `PORT`, `HOSTNAME`, `PLX_E2E_BASE_URL` and `NODE_ENV` are the setup's to give, and a `run.ts` that sets one fails the run, as does a further process that exits before the specs end.
 A suite imports nothing from the app's directory by relative path: it seeds through the app's `seed` entry point or through a workspace package, so that what it reaches of the app is what the app exposes.
 A change to a spec moves the suite's `e2e` hash and leaves the app's `build` hash alone.
-The browser is installed by Playwright into its shared cache, by `pnpm exec playwright install chromium` in the suite's directory; a machine that lacks it fails the run with that command.
+A suite's `e2e` script installs its browser itself, `playwright install chromium` into Playwright's shared cache, before it runs the specs, so that every machine that runs `e2e` has the browser of the suite's Playwright.
 
 An app from `app-nextjs` builds into one directory that runs as it is: Next's standalone output with the static files and `public/` copied into place, and whatever the app's one-shot services such as `migrate` need ([§ 7 PLX-App](../contracts/app.md)).
 That directory is the `outputs` of the app's `build`, so a cache hit restores exactly it, and the image is a copy of it ([§ 4 PLX-Delivery](delivery.md)).

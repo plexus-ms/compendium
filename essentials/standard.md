@@ -511,7 +511,7 @@ The app is the unit of deployment, the repo the unit of promotion: a merge build
 Two jobs: `repo` runs the repo's verbs `test`, `build`, `e2e` and `publish` in one checkout, in that order, and `deploy` runs the deploy verb, a command of `plx`.
 A workflow is the occasion that mounts them, `on_commit`, `on_pr` and `on_push`: `test` on every commit, through `e2e` on every pull request, through `publish` and then `deploy` on the environment branches.
 An app repo's workflows are rendered in full by its template, and Turbo decides inside the job what runs and what is replayed.
-An app's image is a copy of the build output its `e2e` tested, made once per content, keyed by the hash of its build, and deployed from the registry on promotion; that it was tested follows from the order of the steps.
+An app's image is a copy of its build output, made after `e2e` has passed and once per content, keyed by the hash of its build, and deployed from the registry on promotion; that it was tested follows from the order of the steps.
 Turbo's remote caches replay a task whose inputs did not change: a shared one for `check` and `test` that development machines write as well, and a trusted one for `build` and `e2e` that only CI writes.
 The forge holds the runs and schedules the jobs, so no tenant operates a CI control plane; a tenant may operate the machines the jobs run on.
 [§§ 1 and 2 PLX-Delivery](../approaches/delivery.md).

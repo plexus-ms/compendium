@@ -60,7 +60,7 @@ The template ships it ([PLX-Updates](updates.md)), and staying current with the 
 
 ## § 2 Tasks and their hashes
 
-> - `PLX-JS/SourcePackages`: In an app repo, a workspace package MUST export its source and MUST NOT have a `build` script.
+> - `PLX-JS/SourcePackages`: In an app repo, a workspace package that is not an app MUST NOT have a `build` script, and every entry point its `package.json` names in `exports`, `main` or `types` MUST be a source file of the package.
 
 The requirement binds whoever adds a package to an app repo; only apps build there.
 Each verb delegates to the Turbo task of its name, and `turbo.json` holds one rule for the edges between tasks, with one exception: a task depends on another when it needs that task's output, and a suite's `check` also follows the checks of what it imports (§ 3).
@@ -68,7 +68,7 @@ In an app repo a package's source is what the apps compile, so `check` and `test
 In a package repo a package's `dist/` is a build product and never a commit, so `check` and `test` there depend on `^build`, the builds of the workspace packages they import; that is what makes every verb answerable from a fresh checkout.
 `build` depends on `^build` in both, which in an app repo finds no package to build.
 `e2e` depends on the build of the app it tests, which a suite reaches as a workspace dependency (§ 3).
-`publish` depends on the `build` of the same project and on nothing else, and is never cached; in an app repo it runs each app's `publish` script, which makes the app's image ([§ 4 PLX-Delivery](delivery.md)).
+In an app repo `publish` depends on the `build` of the same project and on nothing else, is never cached, and runs each app's `publish` script, which makes the app's image ([§ 4 PLX-Delivery](delivery.md)); a package repo's `publish` is no Turbo task (§ 1).
 No task depends on another to keep an order of gates: `test` does not depend on `check`, and `e2e` not on `test`.
 That order is the mise tasks' and the workflows' ([§ 3 PLX-Repo](../contracts/repo.md)), because a task's hash takes in the hashes of the tasks it depends on: `test` on `build` would put the app's platform into the hash of `test`, and a pass on one platform would no longer count on another.
 Each verb is its own `turbo run`, since a cache setting holds for a whole invocation, and `check` and `test` never share a run with `build`, `e2e` and `publish`, which read and write another cache; the tasks run Turbo through the rendered script `turbow`, which names the cache a verb may use ([§ 8 PLX-Delivery](delivery.md)).

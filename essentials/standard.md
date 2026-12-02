@@ -401,7 +401,7 @@ Everything a repo does before an artifact exists: the one way to run it, the too
 
 ### § 4.1 Repo contract
 
-A marker, mise and hk as the one executable answer to "how do I run you", and the six standard verbs `dev`, `build`, `check`, `test`, `e2e` and `publish`, each answering from a fresh checkout, and none required to do work.
+A marker, mise and hk as the one executable answer to "how do I run you", and the six standard verbs `dev`, `build`, `check`, `test`, `e2e` and `publish`, each answering from a fresh checkout, `publish` once `build` has passed in it, and none required to do work.
 `check`, `test`, `build`, `e2e` and `publish` are an order of gates that the mise tasks and the pipeline keep: `test` runs `check` first, and a push runs both.
 Deploying is no verb of a repo but a command of `plx`, the same for every repo ([§ 6 PLX-Delivery](../approaches/delivery.md)).
 [PLX-Repo](../contracts/repo.md) is the contract every other repo- and app-level module depends on.
@@ -494,7 +494,7 @@ One module covers the span, [PLX-Delivery](../approaches/delivery.md); the subse
 
 ### § 6.1 Branch model
 
-`main`→prod, `develop`→staging, a release is an image keyed by SHA, hotfixes back-merge immediately, no changesets in app repos.
+`main`→prod, `develop`→staging, an app's image keyed by SHA, hotfixes back-merge immediately, no changesets in app repos.
 [§ 3 PLX-Delivery](../approaches/delivery.md).
 
 Deferred: whether an app repo's branch names must match the environment names of its records ([PLX-Environment](../contracts/environment.md)), so that a branch and its environment have one name.
@@ -528,10 +528,10 @@ Nothing starts an image before its staging deploy, so the deploy's healthcheck a
 A red staging deploy parks promotion; recovery is a re-run of the failed job or a hand-run verb, never an empty commit.
 [§ 7 PLX-Delivery](../approaches/delivery.md).
 
-### § 6.6 Releasing libraries
+### § 6.6 Publishing libraries
 
 Trunk-based, versioned by changesets, published token-less through OIDC trusted publishing with provenance.
-[§ 5 PLX-Delivery](../approaches/delivery.md); releasing an image is [§ 4 PLX-Delivery](../approaches/delivery.md).
+[§ 5 PLX-Delivery](../approaches/delivery.md); publishing an image is [§ 4 PLX-Delivery](../approaches/delivery.md).
 
 ### § 6.7 Image registry
 
@@ -559,7 +559,7 @@ Deferred: blue-green or rolling deploys, revisited when an app has traffic for w
 
 ### § 6.10 Display versions
 
-An app's release is its commit, which the deploy verb hands the app ([§ 6 PLX-Delivery](../approaches/delivery.md)); a version for people has no module.
+Not covered: an app is known by the commit it was deployed from ([§ 6 PLX-Delivery](../approaches/delivery.md)).
 
 
 ## § 7 Platform
@@ -568,7 +568,7 @@ A tenant's hosts as code: the Ansible collection mounted as playbooks, and the c
 
 ### § 7.1 Playbooks
 
-One playbook per layer, shipped in its collection and mounted by one line in the tenant's operations repo.
+One playbook per layer, shipped in its collection: the platform layer's and the infrastructure layer's are mounted by one line each in the tenant's operations repo, and the CI layer's is run by a runner host on itself ([§ 8 PLX-Delivery](../approaches/delivery.md)).
 Plays carry their layer as a tag and roles their name, so a run is narrowed with `--tags` and `--limit` and the whole is always re-runnable.
 [§ 1 PLX-Platform](../approaches/platform.md).
 

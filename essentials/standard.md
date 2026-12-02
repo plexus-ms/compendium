@@ -160,7 +160,7 @@ The frontmatter is the unit's configuration, one flat map, and three of its keys
 `version` is the Plexus version the repo is on (§ 1.5), and only the repo's root marker carries it: every marker of a repo is rendered at that one version.
 `templates` lists by name the templates the unit is generated from, and so the approaches it takes (§ 1.3).
 `deviations` lists by name the requirements the unit does not meet, and the body gives the reason for each, one bullet per deviation; otherwise the body is free-form prose for humans.
-Every other key is an answer, to a question of a listed template or for a value a listed template reads: `profile`, an app's profile, `stateless` or `stateful`, is one, and `major`, the major of the next display version an app repo cuts ([§ 5 PLX-Releases](../approaches/releases.md)), another.
+Every other key is an answer, to a question of a listed template or for a value a listed template reads: `profile`, an app's profile, `stateless` or `stateful`, is one, and `ci_strategy`, where a repo's CI jobs run ([§ 8 PLX-Delivery](../approaches/delivery.md)), another.
 A marker that lists no template is valid, and a third-party app's states its `profile` all the same.
 A nested marker's answers are the root marker's plus its own, and a key stands in one of the two only.
 Machine checks read only the frontmatter.
@@ -559,9 +559,7 @@ Deferred: blue-green or rolling deploys, revisited when an app has traffic for w
 
 ### § 6.10 Display versions
 
-An app repo that asks for them gets a version people can read: a production release that changes an app cuts `MAJOR.MINOR` as a git tag with a GitHub Release.
-Every deployed app is handed its display version and, in every app repo, the commit it was started from; neither is built into the image, and neither alone restarts an app.
-[PLX-Releases](../approaches/releases.md), at candidate maturity.
+An app's release is its commit, which the deploy verb hands the app ([§ 6 PLX-Delivery](../approaches/delivery.md)); a version for people has no module.
 
 
 ## § 7 Platform

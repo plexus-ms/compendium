@@ -249,7 +249,7 @@ The repos that ship the methodology:
 
 | Repo | Offering |
 |---|---|
-| `tooling` | The primitives that run around an app, at the Plexus version, in one repo: the `plexus.*` Ansible collections, one per layer with its playbook (`plexus.host` for the baseline every host gets, `plexus.platform`, `plexus.infrastructure`, `plexus.ci`), and reusable Terraform modules, among them the one that creates a runner host; the thin reusable workflows by which a package repo and an operations repo mount the verbs on the forge; the templates a repo or an app is generated from, under `templates/`; `plx` itself as `@plexus-ms/cli` with `@plexus-ms/lib`, the template engine as `@plexus-ms/cli-template` (`plx-template`), and the CI verbs as `@plexus-ms/cli-ci` (`plx-ci`); `plx-dev`, the unpublished tool that cuts a version; and the shared Renovate preset every Plexus repo extends in one line. |
+| `tooling` | The primitives that run around an app, at the Plexus version, in one repo: the `plexus.*` Ansible collections, one per layer with its playbook (`plexus.host` for the baseline every host gets, `plexus.platform`, `plexus.infrastructure`, `plexus.ci`), and reusable Terraform modules, among them the two that render a runner host's user-data and create one; the thin reusable workflows by which a package repo and an operations repo mount the verbs on the forge; the templates a repo or an app is generated from, under `templates/`; `plx` itself as `@plexus-ms/cli` with `@plexus-ms/lib`, the template engine as `@plexus-ms/cli-template` (`plx-template`), and the CI verbs as `@plexus-ms/cli-ci` (`plx-ci`); `plx-dev`, the unpublished tool that cuts a version; and the shared Renovate preset every Plexus repo extends in one line. |
 | `libraries` | The primitives an app imports, the published `@plexus-ms/*` libraries for the web/Node/TypeScript world, each on its own semver: the `std` utilities, the shared tool configs `@plexus-ms/config`, and over time the reusable application plumbing that keeps each app's domain core small. |
 | `compendium` | This map, the modules, the manifesto, and the supporting reference docs. |
 
@@ -257,7 +257,7 @@ The templates in `tooling`, from which `plx new` generates a unit and by which `
 
 - `repo-turbo`, a tenant app repo: a Turborepo monorepo with `apps/` consuming the packages, or with `publishes_packages` a package repo.
 - `app-nextjs`, a Next.js app inside an app repo: contract-verb scripts, Dockerfile, `compose.yaml` with the contract labels.
-- `repo-operations`, a tenant's operations repo: one thin playbook per layer mounting the collection's, on request the infrastructure layer's, the Terraform root `ci/` for a tenant with runner hosts of its own, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, the `apps/` directory and workflow for third-party apps.
+- `repo-operations`, a tenant's operations repo: a thin playbook mounting the platform layer's collection and, on request, one mounting the infrastructure layer's, the Terraform root `ci/` with its task `ci-hosts` for a tenant whose CI runs on runner hosts of its own, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, the `apps/` directory and workflow for third-party apps.
 - `e2e-playwright`, an app's end-to-end suite inside an app repo: a workspace package at `e2e/<app>` that starts the app's build output and runs its specs with Playwright ([§ 3 PLX-JS](../approaches/js.md)).
 - `updates`, beside either repo template: the update bot's configuration and the workflow that runs `plx update` ([PLX-Updates](../approaches/updates.md)).
 
@@ -617,8 +617,8 @@ A Debian machine an operator can reach over SSH, with a stable name, outbound in
 ### § 8.2 Rented machines
 
 Not covered.
-A tenant on a provider's cloud has nothing to do below the host contract; which providers, which machine shapes, and how the operations repo records them is still to be written.
-What exists is the Terraform module of `tooling` that creates a runner host on one provider ([§ 8 PLX-Delivery](../approaches/delivery.md)), and the maintainers' field record of another, the [Exoscale field notes](../approaches/exoscale.md).
+A tenant on a provider's cloud has nothing to do below the host contract; which providers, which machine shapes, and how the operations repo records a rented app host is still to be written.
+What exists is the operations repo's Terraform root `ci/`, which creates runner hosts on one provider through modules of `tooling` ([§ 8 PLX-Delivery](../approaches/delivery.md)), and the maintainers' field record of another, the [Exoscale field notes](../approaches/exoscale.md).
 
 ### § 8.3 Virtualisation
 

@@ -4,7 +4,7 @@ short_title: Exoscale
 description: No tool of Plexus uses Exoscale; what the maintainers measured and learned running throwaway CI instances there — boot times, the intermittent boot stall and how to read a stalled disk, user-data, IAM operations, billing — and the providers rejected on the way.
 maturity: note
 binds: repo
-depends: [PLX-Delivery]
+depends: []
 order: 27
 ---
 
@@ -23,8 +23,8 @@ It also credits every running instance with outbound traffic (1.42 GiB per hour 
 
 - Instance limit: 20 across all zones for a new organisation; types up to `cpu.huge` and `standard.huge`.
 - `cpu.extra-large` (8 vCPU, 16 GB) costs €0.23 per hour, billed per second; a 100 GB disk €0.02 per hour, billed also while the instance is stopped.
-  `cpu.huge` (16 vCPU, 32 GB) costs exactly twice that, so it would have to halve every `e2e` job, an app's build and its suites, to break even.
-  A build bound by its single-threaded steps and a suite bound by its browser will not, so the large jobs run on `cpu.extra-large`; the speed-up is unmeasured.
+  `cpu.huge` (16 vCPU, 32 GB) costs exactly twice that, so it would have to halve the time of a job to break even.
+  A build bound by its single-threaded steps and a suite bound by its browser will not halve, and the speed-up is unmeasured; no job of Plexus runs on either type.
 - Object storage bills egress to the internet per gigabyte; traffic between an instance and a bucket of the same zone does not count, which is why the instances and the cache buckets their jobs read and write belong in one zone.
 
 
@@ -42,8 +42,8 @@ Measured from the create call to cloud-init's `final` stage on the stock templat
 The create call itself takes about 21 s, and the instance type barely matters.
 With Docker installed by cloud-init the figure rises to 39–50 s; pulling a Postgres image afterwards takes 5–7 s.
 A stopped instance is back on SSH about 17 s after `start`.
-A `create-instance` operation is usually done within the minute and has stayed `pending` past it, so a launcher waits three minutes for one.
-An instance in state `starting` cannot be deleted (`HTTP 400: Only running or stopped instances can be deleted`), so a deleter retries every ten seconds for two minutes.
+A `create-instance` operation is usually done within the minute and has stayed `pending` past it, so a launcher has to wait longer than a minute for one.
+An instance in state `starting` cannot be deleted (`HTTP 400: Only running or stopped instances can be deleted`), so a deleter has to retry.
 A security group with no rules drops all inbound traffic.
 A group that admits SSH (TCP 22) and nothing else lets a launcher read an instance that missed its boot.
 Without that rule the diagnosis times out whatever state the instance is in, and reads like a dead boot.
@@ -78,7 +78,7 @@ Three seconds into the boot, `apt-daily-upgrade.service` started, the persistent
 The user-data's `apt-get` calls in that window failed at once, so neither Docker nor the user `runner` came to exist, and the runner unit failed with `217/USER`.
 Whether the catch-up lands inside the user-data's window is timing, which fits every point above: random per instance, only with real user-data (a bare probe installs nothing), and never in a bare probe.
 User-data should therefore mask the apt timers and services and kill whichever of them already holds the lock before its first `apt-get`; a wait on the lock would cost the minute.
-The observations above were made before user-data freed the apt lock; the late boots and the network-step reading may have other causes.
+The observations above were made with user-data that did not free the apt lock; whether freeing it ends the misses is unmeasured, and the late boots and the network-step reading may have other causes.
 
 It is characterised, not pinpointed.
 A launcher should therefore treat a miss as expected: wait a bounded time for the runner to register, keep and stop the instance that missed, and launch a replacement.
@@ -100,18 +100,17 @@ A role per credential, each able to do nothing else, and the daily set separated
 |---|---|---|
 | launch and delete | `create-instance`, `list-instances`, `get-instance`, `delete-instance`, `stop-instance` (keeping a stalled instance), `list-templates`, `get-template`, `list-instance-types`, `get-instance-type`, `list-security-groups`, `get-security-group`, `get-operation` | `create-security-group` once; `register-ssh-key` and `delete-ssh-key` only while the CLI's single-use key is in use (§ 3) |
 | self-delete, called from user-data | `list-instances` (the CLI resolves an instance by listing, even by id), `get-instance`, `delete-instance`, `get-operation` | none |
-| storage, the caches of CI's jobs | object reads and writes on the shared and the trusted cache bucket | the two cache buckets and their lifecycle rules |
-| storage, the shared cache alone, for a development machine | object reads and writes on the shared cache bucket alone | none |
+| storage, a runner host's cache servers | object reads and writes on the two cache buckets | the two cache buckets and their lifecycle rules |
 
-Whether IAM can restrict the self-delete role to instances carrying a label is unverified; today it can delete any instance of the organisation.
+Whether IAM can restrict the self-delete role to instances carrying a label is unverified; a role so restricted can delete any instance of the organisation.
 
 
-## § 6 Rejected providers and shapes
+## § 6 Rejected providers and shapes for throwaway instances
 
 - OVH Public Cloud: 91–351 s from create to cloud-init done, and HTTP 503 from the network API during the trial.
 - Hetzner Cloud: billed per started hour, which defeats a three-minute instance.
 - GARM as the runner orchestrator: no Exoscale provider, and a public stateful service to operate.
-- A persistent machine at the provider for the large jobs: idle cost, and memory contention between apps' builds.
+- A persistent machine at the provider for the large jobs of throwaway instances: idle cost, and memory contention between apps' builds.
 - Providers billing in USD, and platforms without Docker.
 
 
@@ -119,4 +118,4 @@ Whether IAM can restrict the self-delete role to instances carrying a label is u
 
 Kept current by whoever runs machines at the provider; a number that is re-measured replaces the old one, and git history keeps when.
 The page is linked from § 8.2 PLX, where rented machines are otherwise not covered.
-It is promoted to nothing: if a second provider is ever run, its notes get a page of their own, and what both share moves into PLX-Delivery.
+It is promoted to nothing: the notes of another provider get a page of their own, and what providers share belongs to PLX-Delivery.

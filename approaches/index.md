@@ -22,6 +22,6 @@ The columns *Depends on* and *Consumes* repeat each page's frontmatter for the r
 | PLX-Infrastructure | [the infrastructure layer](infrastructure.md) | candidate | host | PLX-Tenancy | – |
 | PLX-Updates | [propagation and the update bot](updates.md) | standard | repo | PLX-Repo | – |
 | PLX-CLI | [the Plexus CLI](cli.md) | candidate | repo | PLX-Repo | – |
-| – | [Exoscale field notes](exoscale.md) | note | repo | PLX-Delivery | – |
+| – | [Exoscale field notes](exoscale.md) | note | repo | – | – |
 
 Section numbers inside an approach are append-only within a major version, like the map's; a section is cited by number and code, "§ 2 PLX-Updates".

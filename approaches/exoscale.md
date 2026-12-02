@@ -25,7 +25,7 @@ It also credits every running instance with outbound traffic (1.42 GiB per hour 
 - `cpu.extra-large` (8 vCPU, 16 GB) costs €0.23 per hour, billed per second; a 100 GB disk €0.02 per hour, billed also while the instance is stopped.
   `cpu.huge` (16 vCPU, 32 GB) costs exactly twice that, so it would have to halve the time of a job to break even.
   A build bound by its single-threaded steps and a suite bound by its browser will not halve, and the speed-up is unmeasured; no job of Plexus runs on either type.
-- Object storage bills egress to the internet per gigabyte; traffic between an instance and a bucket of the same zone does not count, which is why the instances and the cache buckets their jobs read and write belong in one zone.
+- Object storage bills egress to the internet per gigabyte; traffic between an instance and a bucket of the same zone does not count, which is why an instance and the bucket it reads and writes belong in one zone.
 
 
 ## § 2 Boot times
@@ -110,7 +110,7 @@ Whether IAM can restrict the self-delete role to instances carrying a label is u
 - OVH Public Cloud: 91–351 s from create to cloud-init done, and HTTP 503 from the network API during the trial.
 - Hetzner Cloud: billed per started hour, which defeats a three-minute instance.
 - GARM as the runner orchestrator: no Exoscale provider, and a public stateful service to operate.
-- A persistent machine at the provider for the large jobs of throwaway instances: idle cost, and memory contention between apps' builds.
+- A persistent machine at the provider in place of throwaway instances for the large jobs: idle cost, and memory contention between apps' builds.
 - Providers billing in USD, and platforms without Docker.
 
 

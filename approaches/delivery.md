@@ -23,7 +23,7 @@ The app's side of being deployed, the compose file, the healthcheck, the Dockerf
 > - `PLX-Delivery/ReleaseVerified`: A release, run by the pipeline or by hand, MUST publish only content that has passed `test` and, for an app, the app's `e2e`, and MUST deploy only an artifact so published.
 
 A pipeline runs two kinds of verb.
-The repo verbs are root mise tasks of the repo ([§ 3 PLX-Repo](../contracts/repo.md)), which a job runs in a checkout exactly as a developer runs them, in the order of the gates: `test`, which runs `check` first, then `build`, `e2e` and `publish`.
+The repo verbs are root mise tasks of the repo ([§ 3 PLX-Repo](../contracts/repo.md)), which the job `repo` of an app repo runs in a checkout exactly as a developer runs them, in the order of the gates: `test`, which runs `check` first, then `build`, `e2e` and `publish`.
 `publish` puts the repo's tested artifacts into a registry: in an app repo each app's image (§ 4), in a package repo its packages (§ 5); the operations repo's is empty.
 `deploy` is the one delivery verb, a command of `plx` ([PLX-CLI](cli.md)), the same for every repo, and no repo has a task for it: it launches a published image where the operations repo's inventory places the app (§ 6).
 `deploy` never builds: the operations repo deploys images it never built, a rollback re-launches an image published long ago, and a re-run deploys the same artifact again.
@@ -31,8 +31,7 @@ Whatever operates on a repo without having written it reaches it only through th
 
 What has been done is decided by content, never by a diff.
 Every task behind the repo verbs is keyed by Turbo's hash of its inputs, and a task whose hash a cache already holds is replayed from there (§ 8); `publish` is the one task never replayed.
-An app's image is found in the registry by the hash of the app's `build` task (§ 4).
-The same inputs are therefore built once and tested once, whatever branch or run asks: a run on content already seen replays `check`, `test`, `build` and `e2e`, and its `publish` only adds the commit's tag to each image.
+The same inputs are therefore built once and tested once, whatever branch or run asks, and an app's image is made once per content (§ 4).
 That an image was tested follows from the order of the steps in one job, and nothing records it: `publish` runs only once `test`, `build` and `e2e` have passed in that job, on the same machine.
 Hand-run, `publish` publishes what the checkout holds, and `deploy` deploys the image the commit names.
 
@@ -103,7 +102,7 @@ Not self-hosting avoids *operating* tier-0, not *depending* on it, and leaving G
 This section binds app repos.
 `production` and `staging` are the environment names a deploy asks the platform inventory for ([PLX-Environment](../contracts/environment.md)).
 Staging and production may share a VM or take one each, since both sit inside one tenant's trust domain and [PLX-Tenancy](../contracts/tenancy.md) partitions tenants, not environments.
-An app release has no version number to reconcile: a release is an image keyed by git SHA, and the deploy that follows is keyed by the same SHA.
+An app's image has no version number to reconcile: it is keyed by git SHA, and the deploy that follows is keyed by the same SHA.
 "Promote staging to prod" is fast-forwarding `main` to `develop` (`git push origin origin/develop:main`, the `promote` task the template ships), never a merge commit.
 A merge commit on `main` is a commit `develop` does not know, so every later promotion would have to merge again; a fast-forward keeps `main` a pointer into `develop`'s history, and git refuses the push when it would be anything else.
 The hotfix back-merge is what keeps the fast-forward possible: after it, `main` is an ancestor of `develop` again.
@@ -116,13 +115,9 @@ An app without a record in an environment has no deployment there, and a push to
 The operations repo itself needs no environment branches because it has no release cycle of its own to promote: staging and prod are two inventory groups in one file, and a playbook run targets one of them.
 
 The model: **the unit of deployment is the app; the unit of promotion is the repo.**
-A release acts per app and on content: an app whose inputs, its own directory plus every workspace package it depends on, did not change is neither built nor redeployed.
-A merge to an environment branch releases every app into that environment and builds exactly the ones whose inputs changed.
-A docs-only merge builds nothing, a change to a test alone builds and deploys nothing, a `packages/ui` change rebuilds its dependents, and an unchanged app's image is found in the registry, tagged with the new commit, and left running where the host already serves it.
-The decision is a content hash per app, Turbo's hash of the app's `build` task (§ 4).
-That one definition covers merge commits, squash merges, multi-commit direct pushes and force-pushes identically, stateless and without bookkeeping.
-Promotion builds nothing that `develop` built: an app whose image exists for the promoted tree is tagged and deployed from it, and only an app whose inputs on `main` differ from everything the registry has seen is built again.
-The hashing is the tools', not YAML logic: Turbo hashes the build, and `publish` looks the hash up in the forge registry (§ 4).
+Publishing and deploying act per app and on content: a merge to an environment branch deploys every app into that environment, builds exactly the apps whose inputs, their own directory plus every workspace package they depend on, changed (§ 4), and restarts only those whose image or compose file changed (§ 6).
+The decision is a content hash per app, Turbo's hash of the app's `build` task, which covers merge commits, squash merges, multi-commit direct pushes and force-pushes identically, stateless and without bookkeeping: a docs-only merge builds nothing, and a `packages/ui` change rebuilds its dependents.
+Promotion therefore builds nothing that `develop` built: only an app whose inputs on `main` differ from everything the registry has seen is built again.
 
 Promotion is the whole repo: `develop → main` asserts *everything on `develop` is prod-ready*.
 Selective promotion would put on prod a repo state that never existed on staging, destroying the one guarantee environment branches exist to give.
@@ -135,35 +130,20 @@ And the escape valve is a repo split, not a process patch: two products in one t
 ## § 4 Publishing an image
 
 This section binds app repos.
-An app's image is a copy of the output its `build` left, named by its commit and by the hash of its build (`PLX-App/ImageName`), in the tenant's forge registry under the tenant's own organisation.
-It is pushed with the job's own forge token, never with a token that crosses an organisation.
-`publish` runs each app's `publish` script after the app's `build`, in the job and on the machine where `e2e` ran against the same output; the script of an app from `app-nextjs` is `plx-ci image`, which:
-
-- reads `<hash>` from the build output, where the build ID is Turbo's hash of the app's `build` task, and runs no Turbo dry run;
-- where the registry holds `build-<hash>`, adds the commit's tag to that image and builds nothing;
-- where it does not, builds the image from the output directory with the app's Dockerfile and pushes it under both tags.
-
-No app writes the registry check or the build itself.
-The image is built for linux/amd64, through the runner host's BuildKit service where the job has `BUILDKIT_HOST` (§ 8) and through the runner's own Docker elsewhere, and no layer cache is kept in a registry.
-The Dockerfile is what makes the image; nothing assembles one without it.
-The headers of `plx-ci image` and of its build in `tooling` state the steps and what the image's manifest holds.
-
-A lockfile change or a force-push rebuilds nothing whose inputs did not change, and a change to tests alone publishes nothing new, since test files are not inputs of `build` ([§ 2 PLX-JS](js.md)).
-The registry is the one place that says whether an image exists: the image is no Turbo task, so the cache and the registry cannot disagree, and the arrangement holds for a stack without Turbo.
+An app's image is a copy of the output its `build` left, named by its commit and by the hash of its build (`PLX-App/ImageName`), in the tenant's forge registry under the tenant's own organisation, and pushed with the job's own forge token.
+`publish` runs each app's `publish` script after the app's `build`; for an app from `app-nextjs` it is `plx-ci image`, which adds the commit's tag to the image the registry already holds for the hash, or else builds the image for linux/amd64 from the output directory with the app's Dockerfile and pushes it under both tags.
+No app writes the registry check or the build itself, and the header of `plx-ci image` in `tooling` states its steps.
+The registry is the one place that says whether an image exists, so the cache and the registry cannot disagree, and a change to tests alone publishes nothing new, since test files are not inputs of `build` ([§ 2 PLX-JS](js.md)).
 Nothing starts the image or its compose file before the staging deploy; the deploy's healthcheck and rollback are the image's check (§ 6).
 
-The build happens outside Docker, and the Dockerfile of `app-nextjs` only copies the one directory it left into a Debian slim base pinned by digest ([§ 7 PLX-App](../contracts/app.md), [§ 3 PLX-JS](js.md)), so the image cannot differ from what `e2e` tested.
-That output runs only on the platform it was built on, so `plx-ci image` refuses to build an image from it on a machine other than Linux x64.
-A repo has one server-actions key for all its apps, the field `server-actions-key` of the item `repo_<repo>` in the vault `<owner>-ci`; `plx-ci setup` reads it, and the `build` and `publish` steps are handed it and no other step is.
+The build happens outside Docker, and its output runs only on the platform it was built on, so `plx-ci image` refuses to make an image from it on a machine other than Linux x64; the Dockerfile of `app-nextjs` only copies the one directory into a Debian slim base pinned by digest ([§ 7 PLX-App](../contracts/app.md), [§ 3 PLX-JS](js.md)).
+Where the job reaches a trusted cache server, the `build` that `e2e` and `publish` depend on is restored from what the step `build` wrote, and the image is the directory `e2e` tested; where it reaches none, each of the three steps builds the app again from the same inputs, and the image is a build of the content `e2e` tested, not of its directory.
+A repo has one server-actions key for all its apps, the field `server-actions-key` of the item `repo_<repo>` in the vault `<owner>-ci`, which `plx-ci setup` reads and hands to the `build` and `publish` steps alone.
 The key is no input of the hash and lies in plain text in the output, so in the trusted cache and in every image; development machines never get it, and a new key is taken together with a change that moves the build hash.
-The same hash restores the same output from the cache; two builds that miss it are not byte-equal, and differ in Next's preview-mode keys, prerendered pages and traces.
 Publishing for one platform (amd64) is the default; multi-arch is a deferred decision with a trigger (§ 6.7 PLX).
 
-An app whose Dockerfile is not from the template builds itself, in stages, from a context that `turbo prune --docker` makes, so that its image is independent of the other apps' dependencies.
-Its `publish` script is `plx-ci image --pruned`, whose source in `tooling` states how the context is completed to the layout of the repo root.
-The server-actions key and the npmrc of the tenant's private packages reach such a build as BuildKit secrets, never as build arguments.
-On a runner host such a build runs on the BuildKit service, whose layer cache every job of the host shares (§ 8).
-Its Dockerfile therefore bakes no secret into a layer, and a step that reads a secret through a mount may be served from the cache of another job's build, made with that job's secret.
+An app whose Dockerfile is not from the template builds itself, in stages, from a context that `turbo prune --docker` makes; its `publish` script is `plx-ci image --pruned`.
+The server-actions key and the npmrc of the tenant's private packages reach such a build as BuildKit secrets, never as build arguments, so its Dockerfile bakes no secret into a layer; on a runner host a step that reads a secret through a mount may be served from the cache of another job's build, made with that job's secret (§ 8).
 
 Images accumulate in the forge's registry unboundedly, each under its commit, which rollback and re-deploys rely on.
 
@@ -225,25 +205,12 @@ This section binds every repo that deploys: app repos through their pipeline, th
 It describes what the shared deploy verb (`plx deploy`, [PLX-CLI](cli.md)) does, so the contract requirements riding on it ([`PLX-App/Healthcheck`](../contracts/app.md), [§ 9.2 PLX-App](../contracts/app.md)) make sense.
 The verb's behaviour is documented here rather than required; the contracts it serves are what carry requirements.
 
-```
-deploy(host, tenant, app, image_ref):
-  render compose.yaml from the invoking checkout, pinning image_ref
-  → ssh, one line of shell per step, printed verbatim by --dry-run
-        → stage the rendered file next to the one currently serving
-        → docker compose pull                # against the staged file
-        → docker compose run --rm migrate   # only if the file declares it;
-                                            # same image, idempotent, roll-forward-only
-        → swap the staged file into place, keeping the previous one
-        → docker compose up -d
-        → wait for the app service's healthcheck
-        → on failure: restore the previous file, docker compose up -d, alert
-```
-
-The verb renders the app's `compose.yaml` from the invoking checkout onto the host, pinning the image ref in place of `${PLEXUS_DEPLOYMENT_IMAGE}`, and the commit in place of `${PLEXUS_COMMIT_SHA}` where it is given one and the file uses the placeholder ([§ 3 PLX-App](../contracts/app.md)).
+The verb stages the rendered compose file on the host, pulls, runs `migrate` where the file declares it, swaps the file into place, brings the app up and waits for its healthcheck, and on failure restores the previous file and brings that up again; each step is one line of shell over ssh, and the header of `deploy.ts` in `tooling` states them.
+It renders the app's `compose.yaml` from the invoking checkout onto the host, pinning the image ref in place of `${PLEXUS_DEPLOYMENT_IMAGE}`, and the commit in place of `${PLEXUS_COMMIT_SHA}` where it is given one and the file uses the placeholder ([§ 3 PLX-App](../contracts/app.md)).
 Before staging, it refuses a rendered file whose app service declares no `healthcheck` (`PLX-App/Healthcheck`), which it could never see turn healthy, and never reaches the host.
-A failure anywhere before the swap, a pull or a migrate, leaves the host exactly as it was, so the previous release keeps serving from its own compose file; the failing job is the alert.
+A failure anywhere before the swap, a pull or a migrate, leaves the host exactly as it was, so the previous deployment keeps serving from its own compose file; the failing job is the alert.
 The verb ends without pulling or restarting when the host already serves the app from the same rendered file, healthy.
-A ref that names the image already live is the same deployment: a release tags every app's image with its commit, an unchanged app's among them, so the verb compares the images and not their refs.
+A ref that names the image already live is the same deployment: `publish` tags every app's image with the commit, an unchanged app's among them, so the verb compares the images and not their refs.
 The commit an app is handed is left out of the comparison too, and the host keeps the one it shows.
 A promotion therefore restarts only the apps whose image or compose file changed, and the operations repo's deploy of every app on every push restarts only the one that changed.
 
@@ -269,7 +236,7 @@ The verb has a fence, and crossing it takes a deliberate, documented decision: n
 Anything outside it is an existing tool's job or an architecture change; whatever answers zero downtime, it stays a verb, not a reconciler.
 
 The verb has two forms and three callers.
-An app repo's job `deploy` runs the form for a whole repo, `plx deploy --inventory <path>`, in a checkout of the commit: it takes the environment from the branch, and deploys every app under `apps/` that has a record in that environment, each as the image `PLX-App/ImageName` names for the commit, all at once.
+An app repo's job `deploy` runs the form for a whole repo, `plx deploy --inventory <path>`, in a checkout of the commit: it takes the environment from the forge's event and branch, and deploys every app under `apps/` that has a record in that environment, each as the image `PLX-App/ImageName` names for the commit, all at once.
 Each app's narration is printed as one block, and the run ends with one line per app, `✓` or `✗`, and fails if any app failed; one app's failure stops no other's deploy, and an app without a record is named in one line and deployed nowhere.
 The operations repo's `deploy` runs the form for one app, for each third-party app under its `apps/`, from `main`, with the image already pinned in the committed file, each app's target looked up in the inventory by the `deploy-targets` verb.
 An app under `apps/` whose record sits in an inventory file without a `plexus_deploy_target` fails that job, which names the app and the file: the repo holds the app to deploy it, and a silent omission would report a deploy that never ran.
@@ -294,8 +261,8 @@ A red staging deploy directly falsifies `develop`'s prod-readiness, hence the pr
 ## § 8 Where the jobs run
 
 > - `PLX-Delivery/PrivateRunners`: A runner of the tenant's own MUST serve only that tenant's private repos.
-> - `PLX-Delivery/CIVault`: CI's credentials MUST live in the vault `<owner>-ci` ([§ 3 PLX-Secrets](secrets.md)), read with one service account token, the one CI secret a repo holds, and reach a workflow in no other way; the one exception is the credentials of the tenant's GitHub App, which a repo that reads nothing else from the vault MAY hold on the forge instead, as the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY`.
-> - `PLX-Delivery/TrustedCache`: A key of the tenant's cache buckets MUST NOT be held outside its runner hosts and the vault they read it from, and a token of a trusted cache server MUST NOT be held outside the runner hosts, CI's vaults and CI's jobs; a development machine or an agent session MAY hold the token of a shared cache server.
+> - `PLX-Delivery/CIVault`: What a CI job reads MUST live in the vault `<owner>-ci` ([§ 3 PLX-Secrets](secrets.md)), and what a runner host reads when it is set up in the vault `<owner>-ci-host`, which no job reads; a job MUST read `<owner>-ci` through its runner's Connect server or with one service account token, which is then the one CI secret its repo holds, and CI's credentials MUST reach a workflow in no other way; the one exception is the credentials of the tenant's GitHub App, which a repo that reads nothing else from the vault MAY hold on the forge instead, as the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY`.
+> - `PLX-Delivery/TrustedCache`: A key of the tenant's cache buckets MUST NOT be held outside its runner hosts and the vault `<owner>-ci-host`, and a token of a trusted cache server MUST NOT be held outside the runner hosts, CI's vaults and CI's jobs; a development machine or an agent session MAY hold the token of a shared cache server.
 
 This section binds every repo that mounts a verb on the forge, and the tenant that keeps runner hosts and caches.
 Three questions of the template decide where a repo's jobs run and what they reach, each answered per repo and a fact rather than a secret:
@@ -332,8 +299,7 @@ The playbook can be run again by hand on the host, and nothing schedules it; not
 **The environment image** is the one machine a job meets on a slot and on an agent's Linux machine: the official runner with mise, `plx-ci`, the vault's CLI and Docker's client, built on the runtime base image of `app-nextjs`, so that a build in it runs on the Debian release of the image that ships, published from `tooling` at the Plexus version and pinned by the role.
 Every slot runs it unprivileged on the host's network, without a Docker socket, which would be root on the host, under the engine's `no-new-privileges` and the memory cap of its kind.
 
-**The BuildKit service** builds the images of `publish` for every slot: one daemon on the host's loopback, whose address the role hands every slot as `BUILDKIT_HOST`, reached with Docker's client through buildx's remote driver and the job's own registry credentials.
-Its build steps run on a network of their own, from which they reach the internet and neither the host's loopback nor the jobs' traffic.
+**The BuildKit service** builds the images of `publish` for every slot, one daemon on the host's loopback that the role names to every slot as `BUILDKIT_HOST`; the role's defaults in `tooling` state how it is reached and fenced.
 It is shared by every job on the host, and so are its bounded memory and its layer cache: any job that reaches it can prune the cache, and a step that read a secret through a mount is reused by another job's build with the first job's secret (§ 4).
 
 **The caches** are Turbo's remote cache, which replays a task whose inputs did not change from an earlier run on any machine that reads the same bucket.
@@ -343,8 +309,7 @@ Each tenant keeps two buckets, with a lifecycle rule that expires objects after 
 - the trusted bucket, `<owner>-ci-turbo-trusted`, holds `build` and `e2e`, and is written by CI alone (`PLX-Delivery/TrustedCache`).
 
 Every runner host runs two long-lived cache servers, one per bucket, for its own slots: the shared one on port 8585 and the trusted one on port 8586 of the host's loopback.
-The host generates their tokens when it is set up and hands them to its `repo` slots alone, and no token of such a host leaves it.
-The buckets' keys stay with the servers, in files only root can read: no job, development machine or agent session holds one.
+The host generates their tokens when it is set up and hands them to its `repo` slots alone, and keeps the buckets' keys in files only root can read.
 Any number of hosts serve the same two buckets, so every machine of the tenant sees one cache, and no job starts a cache server.
 One permanent runner host per tenant, the cache host, also serves the two servers on its overlay address, with fixed tokens from the vault: its one pair of servers listens on every address, with the fixed tokens for its own slots too, and its firewall admits the two ports on loopback and on the overlay alone.
 The shared server's fixed token is given to development machines and agent sessions; the trusted server's is held by CI alone, for a job on the forge's runners.
@@ -354,11 +319,8 @@ A repo names its cache host in the answer `turbo_cache_host`, which `repo-turbo`
 The answer serves development machines, agent sessions and jobs on the forge's runners, and a slot's environment, which names its own host's servers on loopback, overrides it; the tokens come from the environment, as `PLX_TURBO_SHARED_TOKEN` and `PLX_TURBO_TRUSTED_TOKEN`.
 A job on the forge's runners of a repo that names a cache host joins the tenant's overlay as an ephemeral peer to reach it, where the overlay is `netbird`, and `plx-ci setup` hands it both fixed tokens; any other machine off the overlay runs without a remote cache.
 
-The mise tasks call Turbo through `turbow`, a script `repo-turbo` renders into the repo, which picks the server by the verb and by whether it runs in a job of the forge.
-In a job, `build`, `e2e` and `publish` use the trusted server and no local cache, and `check` and `test` the shared one; outside a job every verb uses the shared server.
-Where no server is named, its token is missing, or it refuses the token or does not answer, the verb runs without a remote cache and says so in one line; in a job, a trusted server named without its token fails the verb instead.
-Its header states the cases.
-A server that stops answering during a run only makes Turbo warn and run the tasks, so a green job shows that the tasks passed, not that the cache was reached.
+The mise tasks call Turbo through `turbow`, a script `repo-turbo` renders into the repo, which picks the server by the verb and by whether it runs in a job of the forge: in a job `build`, `e2e` and `publish` use the trusted server, and every other run the shared one.
+Where it reaches no server the verb runs without a remote cache and says so; its header states every case, the one that fails the verb among them, and a green job shows that the tasks passed, not that a cache was reached.
 
 Nothing restored from the shared bucket may enter a build that ships.
 In an app repo that holds by construction: `check` and `test` have no outputs and depend on no build ([§ 2 PLX-JS](js.md)), so the shared cache puts verdicts into a checkout and no files, and no cleaning step and no second job guard it.
@@ -370,7 +332,7 @@ Cache artifacts are not signed: who can write a bucket decides what it holds.
 **The overlay** is how `deploy` reaches an app host that has no public SSH.
 Under `none` the host is reached as the inventory names it, a public address or a forward.
 Under `netbird` a job on the forge's runners joins the tenant's overlay for its length, as an ephemeral peer, and leaves with the job; its setup key comes from the vault, and the key's policy allows the app hosts' SSH and the cache host's two ports and nothing else.
-A job on a slot joins nothing, since the slot shares the host's network and the host is on the overlay already.
+A job on a slot joins nothing: it shares its host's network, which is on the overlay where the host has a `delivery` slot, and a `repo` slot reaches the caches on its own host's loopback.
 
 **The vaults.**
 What a job reads lives in the vault `<owner>-ci`, and `plx-ci setup` reads it through one function: through the runner's Connect server where the runner carries one, and with the service account otherwise, so that no workflow has a step or a condition for that choice.
@@ -385,8 +347,8 @@ What a job reads lives in the vault `<owner>-ci`, and `plx-ci setup` reads it th
 
 What a runner host reads when it is set up lives in a vault of its own, `<owner>-ci-host`, and reaches no job: the key of the tenant's GitHub App, the buckets' keys, the overlay's setup key, the Connect server's credentials, and the cache host's fixed tokens.
 Whether a repo's workflows hand their jobs the service account token of `<owner>-ci` is the answer `ci_service_account`; with no, they do not mention it, for a repo whose jobs all read the vault through a Connect server.
-1Password limits the reads of a service account per hour and per day, which a day of CI can exhaust on 1Password's smaller tiers, so a runner host runs a **Connect server** of its own (`actions_runners_connect`), an encrypted copy of the CI vault on loopback whose address and token every slot carries.
-It does so where one set of Connect credentials can serve several hosts; where it cannot, its jobs read the vault with the service account.
+1Password limits the reads of a service account per hour and per day, which a day of CI can exhaust on 1Password's smaller tiers.
+A runner host runs a **Connect server** of its own (`actions_runners_connect`), an encrypted copy of the CI vault on loopback whose address and token every slot carries, where one set of Connect credentials can serve several hosts; where it cannot, its jobs read the vault with the service account.
 
 The GitHub App is the tenant's one App and the tenant's own, installed on every repo that mounts a verb.
 It holds `Contents: write`, `Pull requests: write` and `Workflows: write`, for the pull request by which a repo takes a version and the changeset a bump owes, which covers the read of the operations repo; for the runners, `Self-hosted runners: write` on the organisation, or `Administration: write` on the one repository they register at.

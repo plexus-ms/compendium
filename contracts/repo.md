@@ -86,6 +86,7 @@ The order is kept by the mise tasks and by the pipeline, never by the stack's ta
 A test that skipped where its machine lacks something would pass there and fail elsewhere, and a cache would keep that pass as if the work had happened; a machine that cannot run a test therefore fails it.
 `publish` puts what the repo ships into a registry, and what that means is the repo's own: an app repo pushes each app's image, a package repo publishes its packages, and a repo that publishes nothing has an empty `publish`.
 Every verb answers repo-wide, or scoped to one app or package by its name: `build`, `check` and `test` with what the named unit depends on, `e2e` with every suite that depends on it, `publish` with the named unit alone.
+A verb that applies only to the whole repo accepts a name and ignores it, as a package repo's `publish` does, which publishes every package with a pending release.
 Deploying is no verb of a repo: `deploy` is a command of `plx`, the same for every repo, which launches what `publish` put into the registry ([§ 6 PLX-Delivery](../approaches/delivery.md)).
 `release` is no verb either: the word is kept for cutting a version of a repo.
 Migration is deliberately not a verb: at deploy time the repo is absent and the artifact is what is present.

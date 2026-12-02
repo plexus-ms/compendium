@@ -41,7 +41,7 @@ Anything that can live behind a stable interface propagates as a versioned depen
 
 Fix once → bump version → a PR in every consumer repo.
 Every pin has exactly one writer.
-The pins that name the Plexus version (the `plx` pin, and where a repo has them the versions the job `deploy` of an app repo installs, the collection pin, the module ref of the operations repo's `ci/`, and the refs of the reusable workflows of a package repo or an operations repo) are written with each version, all in one pull request per consumer.
+The pins that name the Plexus version (the `plx` pin, and where a repo has them the versions of `plx` and `plx-ci` the job `deploy` of an app repo installs, the collection pin, the module ref of the operations repo's `ci/`, and the refs of the reusable workflows of a package repo or an operations repo) are written with each version, all in one pull request per consumer.
 The update bot proposes every other pin and never those, and a template states no other version at all, only the majors its own files rely on (§ 3).
 A pin written with a version lives in a file the template owns.
 The initiative's libraries are not such pins: they carry versions of their own (§ 1.5 PLX), and the bot moves them like any dependency (§ 2).

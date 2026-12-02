@@ -29,8 +29,9 @@ Ingress ([PLX-Ingress](ingress.md)) and secrets delivery ([PLX-Secrets](secrets.
 The operations template mounts the platform layer as the playbook the `plexus.platform` collection ships (`plexus.platform.playbook`), imported into a playbook file of the repo's own and run against the inventory group `platform`.
 The playbook is re-runnable in whole at any time against any host of the group, and every play carries its layer as a tag and every role its own name, so that a part of it is run with `--tags` and `--limit`.
 
-One playbook per layer: `plexus.platform.playbook` for the app hosts, and beside it `plexus.infrastructure.playbook` ([PLX-Infrastructure](infrastructure.md)) and `plexus.ci.playbook` ([§ 8 PLX-Delivery](delivery.md)) for a tenant that has those layers.
+One playbook per layer: `plexus.platform.playbook` for the app hosts, and beside it `plexus.infrastructure.playbook` ([PLX-Infrastructure](infrastructure.md)) for a tenant that has that layer.
 Each targets fixed inventory groups, so that the playbook can be shipped rather than templated.
+The CI layer's, `plexus.ci.playbook`, takes no inventory: a runner host runs it on itself ([§ 8 PLX-Delivery](delivery.md)).
 The platform playbook has four plays on the group `platform`:
 
 - the host baseline (§ 2, tagged `host`);
@@ -45,7 +46,7 @@ The playbook is deliberately not called a deploy.
 Deploying is the verb's act ([§ 6 PLX-Delivery](delivery.md)), keyed by an image, while the playbook binds apps to a host and hands them their environment.
 A fresh host is reached as root once (`mise platform -- -u root --limit <host>`), which creates the admins; every later run connects as an admin, and the first of those closes root logins.
 Ops changes are applied by `mise platform` in the tenant's operations repo, dry-run first with `-- --check --diff`.
-No playbook of any layer is mounted on CI: the playbooks act as root on every host, so an operator applies them.
+No playbook of any layer is mounted on CI: the playbooks act as root on every host, so an operator applies them, and a runner host its own.
 Ansible skips `command` tasks in check mode, so pull, up, and login only show in the real run.
 The opt-in roles of the baseline (`hostname`, `netbird`, `alloy`) run where the inventory sets `<role>_enabled`, and `mail` where `mail_smtp` is set.
 The shipped playbook therefore lists them unconditionally and the tenant decides per group or host.
@@ -68,7 +69,7 @@ An app host adds the deploy user and the container engine (`plexus.platform.depl
 Every deploy pulls an image and none removes one, so `docker` removes them daily: an image goes once no container has used it at two consecutive daily runs.
 The image a deploy has just replaced therefore stays for a day at least, in the host's cache for the deploy's rollback ([§ 6 PLX-Delivery](delivery.md)) and for one by hand; volumes and the build cache are left alone.
 On a CI runner host the role's removal is off, since the runners' housekeeping owns the images there.
-A host that runs the tenant's own CI runners instead of apps takes the baseline, the container engine, and `plexus.ci.actions_runners`, through the CI playbook ([§ 8 PLX-Delivery](delivery.md)).
+A host that runs the tenant's own CI runners instead of apps takes the baseline, the container engine, `plexus.ci.turbo_cache` and `plexus.ci.actions_runners`, through the CI playbook ([§ 8 PLX-Delivery](delivery.md)).
 `plexus.host` has no playbook of its own: it is the layer every other layer stands on, and each layer's playbook lists its roles in the order that layer needs.
 The roles are the one encoding of how a host is set up; nothing is done by hand before the first run, and a machine image carries only what has to exist before the first SSH login.
 
@@ -89,7 +90,7 @@ The record is the platform's whole knowledge of a deployment, and the app name i
 The inventory record, the compose project, and the host directory all key on it, which is why it is unique per tenant rather than per repo.
 An environment adds a second record for the same app, with its own host, port, values and secret pointers, on the same VM or another.
 The slug rule leaves production's names unsuffixed, so a tenant without a staging environment has no environment in any name.
-The record is also what the deployer reads: which host an app's environment lives on is this record's `plexus_deploy_target`, read by `plx deploy-targets` ([§ 3 PLX-Delivery](delivery.md)).
+The record is also what the deployer reads: which host an app's environment lives on is this record's `plexus_deploy_target`, read by the deploy verb and by `plx deploy-targets` ([§ 6 PLX-Delivery](delivery.md)).
 The record is the object of [PLX-Environment](../contracts/environment.md), the contract between the deployer and the platform.
 From the record the platform playbook lays out the deployment's directory on the host, `<deploy root>/<slug>` (e.g. `/opt/stacks/website`, `/opt/stacks/website-staging`), and writes `.env` there.
 It logs the deploy user in to the registry, and pulls and starts the app once the deploy verb has placed its `compose.yaml`; a fresh host stays provisioned-but-empty until the first deploy ([§ 6 PLX-Delivery](delivery.md)).
@@ -102,7 +103,7 @@ Because the app's compose file lists `.env` under `env_file`, the setting and th
 Three files sit in the app directory, and each has exactly one writer: this playbook owns `.env`, the secrets role owns `.env.secret` ([PLX-Secrets](secrets.md)), and the deploy verb owns `compose.yaml`, rendered from the source repo.
 Pass `plexus_up=false` to write the directories without re-creating containers.
 A VM's record may also carry `plexus_deploy_target`, where the deploy verb reaches it.
-The `deploy-targets` verb reads it, per app and environment, so that each deployment goes to the VM that runs it; a deployment whose record names no target is not deployed.
+The deploy verb and `deploy-targets` read it, per app and environment, so that each deployment goes to the VM that runs it; a deployment whose record names no target is not deployed.
 
 
 ## Maintaining

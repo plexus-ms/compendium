@@ -93,17 +93,17 @@ The reserved vocabulary is small, and each name has one provider:
 | `COMPOSE_PROJECT_NAME` | platform playbook, the deployment's slug (§ 3 PLX-Platform) | playbook run | `.env`, read implicitly |
 | `PLEXUS_LOOPBACK_PORT` | platform playbook, from the app's inventory record | playbook run | `.env`, read implicitly |
 | `PLEXUS_DEPLOYMENT_IMAGE` | deploy verb, from CI | deploy | pinned into the compose file |
-| `PLEXUS_DISPLAY_VERSION` | deploy verb, from CI, in a repo with display versions | deploy | pinned into the compose file, where it uses the placeholder |
-| `PLEXUS_COMMIT_SHA` | deploy verb, from CI, for a built app | deploy | pinned into the compose file, where it uses the placeholder |
+| `PLEXUS_COMMIT_SHA` | deploy verb, the commit it deploys, for a built app | deploy | pinned into the compose file, where it uses the placeholder |
 
 The one asymmetry is ownership: the port has a file with an owner on the host, the image ref does not; it is the release itself, known only at deploy time.
 The deploy verb pins the concrete ref in place of `${PLEXUS_DEPLOYMENT_IMAGE}` when it renders the file onto the host, the way a third-party app's image is pinned in git.
 That makes the on-host file the complete run shape: a human, the rotation handler, and the verb all run a bare `docker compose up -d`, and compose finds everything it needs in the directory.
 `${PLEXUS_DEPLOYMENT_IMAGE:?rendered by the deploy verb}` is the recommended spelling: standard compose interpolation, and anyone running the unrendered file gets that message instead of a silent empty image.
 
-The last two are optional on both sides: they say what a deployment is, its display version and the commit it was started from ([PLX-Releases](../approaches/releases.md)).
-An app that wants one passes it on in its compose file, `PLEXUS_COMMIT_SHA: ${PLEXUS_COMMIT_SHA:-}`, and finds it empty where nothing hands it over, as in development.
+The last is optional on both sides: it says which commit a deployment was started from, in full.
+An app that wants it passes it on in its compose file, `PLEXUS_COMMIT_SHA: ${PLEXUS_COMMIT_SHA:-}`, and finds it empty where nothing hands it over, as in development.
 A compose file without the placeholder is deployed as it is.
+The commit is never built into the image, since one image serves every environment, and it alone restarts no app: an app whose image and compose file are the ones live keeps the commit it was last started with ([§ 6 PLX-Delivery](../approaches/delivery.md)).
 
 
 ## § 4 One HTTP port
@@ -159,22 +159,25 @@ Shipping and retention are the platform's job.
 
 ## § 7 Pipeline and image
 
-> - `PLX-App/Pipeline`: The app's pipeline MUST pass `test` and the app's `e2e`, then publish the image, then deploy it, each stage reaching the app only through its repo's standard verbs and the image build.
+> - `PLX-App/Pipeline`: The app's pipeline MUST pass `test`, `build` and the app's `e2e`, then publish the app's image, then deploy it, reaching the app only through its repo's standard verbs and the deploy verb.
+> - `PLX-App/ImageName`: A built app's image MUST be published as `<registry>/<owner>/<app>:<commit>` and as `<registry>/<owner>/<app>:build-<hash>`, in lower case, where `<registry>/<owner>` is the forge's registry under the tenant's organisation unless the tenant names another, `<app>` the app's directory name, `<commit>` the full hash of the commit it is published for, and `<hash>` the hash of the app's `build`; the deployer MUST deploy an app at a commit as the image so named, and take no image reference from anywhere else.
 > - `PLX-App/Dockerfile`: A built app MUST provide a `docker/Dockerfile` that either copies the output of the app's `build` into its image or builds the app and its workspace dependencies itself; whoever builds an image of the first kind by hand MUST run `build` first, on the platform the image is published for.
 
 `plx doctor` checks of `PLX-App/Dockerfile` that a built app has the file.
 
-In practice the pipeline is the generated `on_push.yml` calling the shared reusable workflows ([§ 2 PLX-Delivery](../approaches/delivery.md)).
-In a multi-app monorepo the pipeline decides per app by content hash ([§ 3 PLX-Delivery](../approaches/delivery.md)).
+In practice the pipeline is the generated `on_push` workflow: one job runs the verbs in one checkout, `publish` last, and a second deploys ([§ 2 PLX-Delivery](../approaches/delivery.md)).
+The image's name is the whole contract between the two: the deploy derives each app's image from the commit it deploys, and nothing is passed between the jobs.
+`build-<hash>` is how `publish` finds an image that content already has, so that an unchanged app is tagged with the new commit and not built again ([§ 4 PLX-Delivery](../approaches/delivery.md)).
+`<registry>/<owner>` is `ghcr.io/<owner>` on GitHub.
 A third-party app has no Dockerfile: its image is someone else's, pinned in its compose file.
 
-The image is what `build` left, and nothing else: the app is built once, by the verb, and `e2e` tests that very output before the image is made from it ([§ 4 PLX-Delivery](../approaches/delivery.md)).
+The image is what `build` left, and nothing else: the app is built once, by the verb, and `e2e` tests that very output before `publish` makes the image from it, in the same job on the same machine ([§ 4 PLX-Delivery](../approaches/delivery.md)).
 A Dockerfile that only copies keeps what *build* means in one place, the task graph, and leaves the image nothing to decide.
 Its `build` leaves one directory that runs as it is, the server with everything the image runs in place, the files the app's one-shot services such as `migrate` need among them.
 Because the build runs outside Docker, its output carries the native modules of the machine that built it, so an image is made only from an output built on the platform the image is published for.
-By hand that is `build`, then `docker build` with the directory as its context, on a Linux x64 machine for the deploy hosts' amd64.
-An app whose build does not fit one such directory keeps a Dockerfile that builds the app itself, in stages, from the context the pipeline gives it, and stays bound by this page all the same.
-The release publishes for the deploy hosts' platform (amd64); multi-arch publishing is a deferred decision (§ 6.7 PLX).
+By hand that is `build`, then `docker build` with the directory as its context, on a Linux x64 machine for the deploy hosts' amd64, or `publish`, which does both.
+An app whose build does not fit one such directory keeps a Dockerfile that builds the app itself, in stages, from the context `publish` gives it, and stays bound by this page all the same.
+`publish` builds for the deploy hosts' platform (amd64); multi-arch publishing is a deferred decision (§ 6.7 PLX).
 
 
 ## § 8 The stateless profile

@@ -38,3 +38,8 @@ run = 'echo "build: nothing to build in the compendium"'
 description = "No-op: the compendium has no built app to test; a name is accepted and ignored"
 usage = 'arg "[name]" hide=#true'
 run = 'echo "e2e: nothing to test end to end in the compendium"'
+
+[tasks.publish]
+description = "No-op: the compendium publishes no artifact, its releases are cut by plx-dev ship (§ 1.5 PLX); a name is accepted and ignored"
+usage = 'arg "[name]" hide=#true'
+run = 'echo "publish: nothing to publish from the compendium"'

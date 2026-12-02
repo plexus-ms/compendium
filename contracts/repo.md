@@ -39,7 +39,7 @@ A repo is bound by this contract by being a repo; the marker does not list the c
 
 Plexus mandates the language-neutral [mise-en-place](https://mise.jdx.dev/) for toolchain management and [hk](https://hk.jdx.dev/) for git-hook wiring, and these are the two tools this contract names.
 Both are required rather than suggested defaults because the contract's whole point is one executable answer to "how do I run you".
-The pipeline calls the verbs and nothing else, a second reader at any Plexus repo types the same five verbs, and a hook that bypasses mise would be a second encoding of the same check.
+The pipeline calls the verbs and nothing else, a second reader at any Plexus repo types the same six verbs, and a hook that bypasses mise would be a second encoding of the same check.
 
 mise is the front door, not the landlord: it bootstraps the stack's entry point onto the PATH, exports env, wires hooks, and names the verbs, then hands off to the stack's own machinery.
 Every fact past the bootstrap lives where its ecosystem natively binds it; mise pins only the facts that have no such home.
@@ -63,28 +63,31 @@ The verbs live only at the root; a per-app `mise.toml` would be a second encodin
 
 ## § 3 The standard verbs
 
-> - `PLX-Repo/Verbs`: Every repo MUST answer `dev`, `build`, `check`, `test` and `e2e` as root mise tasks, each taking an optional app or package name, a verb the repo has no use for existing all the same as a no-op that passes, and MUST NOT have a root task `verify`.
-> - `PLX-Repo/VerbSemantics`: The verbs MUST achieve what their names promise: `dev` takes a fresh checkout to a running development environment; `build` produces the production artifact; `check` runs every static check, lint and compile included, and nothing that executes the code under test; `test` runs `check` first and then every test that lives beside the code, needs no built app and runs on any platform; `e2e` runs, after `build`, the suites that need the built app, and does not run `test`; `test` and `e2e` each provide whatever environment their tests need, and neither skips a test because of the machine it runs on, a machine that cannot run a test failing it instead.
-> - `PLX-Repo/FreshCheckout`: Every verb MUST succeed from a fresh checkout; installing dependencies and building internal workspace packages first is the repo's own business, never the caller's.
-> - `PLX-Repo/OperatorBoundary`: Whatever operates on a repo without having written it, the pipeline first, MUST reach it only through the standard verbs and the image build of `PLX-App/Dockerfile`.
+> - `PLX-Repo/Verbs`: Every repo MUST answer `dev`, `build`, `check`, `test`, `e2e` and `publish` as root mise tasks, each taking an optional app or package name, a verb the repo has no use for existing all the same as an empty task that passes, and MUST NOT have a root task `verify`.
+> - `PLX-Repo/VerbSemantics`: A verb that does anything MUST do what its name promises: `dev` takes a fresh checkout to a running development environment; `build` produces the production artifacts; `check` runs every static check, lint and compile included, and nothing that executes the code under test; `test` runs `check` first and then every test that lives beside the code, needs no built app and runs on any platform; `e2e` runs, after `build`, the suites that need the built app, and does not run `test`; `publish` puts the artifacts `build` produces into their registries, and neither checks nor tests them; `test` and `e2e` each provide whatever environment their tests need, and neither skips a test because of the machine it runs on, a machine that cannot run a test failing it instead.
+> - `PLX-Repo/FreshCheckout`: Every verb MUST succeed from a fresh checkout, given the credentials of the registries `publish` writes to; installing dependencies and building what a verb needs first is the repo's own business, never the caller's.
+> - `PLX-Repo/OperatorBoundary`: Whatever operates on a repo without having written it, the pipeline first, MUST reach it only through the standard verbs.
 
-`plx doctor` checks of `PLX-Repo/Verbs` that `dev`, `build`, `check`, `test` and `e2e` exist as root mise tasks and that no `verify` is left, not what they run, in which order, or whether they pass.
+`plx doctor` checks of `PLX-Repo/Verbs` that `dev`, `build`, `check`, `test`, `e2e` and `publish` exist as root mise tasks and that no `verify` is left, not what they run, in which order, or whether they pass.
 
-The verbs are the stack-neutral layer every repo answers, and a stack that has no use for a verb answers it with a documented no-op, never with a missing verb.
+The verbs are the stack-neutral layer every repo answers, and a stack that has no use for a verb answers it with an empty task that passes, never with a missing verb.
+No verb is required to do work: a repo without tests conforms, and so does one that publishes nothing.
 `PLX-Repo/OperatorBoundary` binds the operating side, not the repo.
 A toolchain module such as [PLX-JS](../approaches/js.md) specifies the incantations behind them for one stack.
 The pipeline ([§ 1 PLX-Delivery](../approaches/delivery.md)) invokes a repo only through these names, so the names are load-bearing and the incantations are not.
 They are deliberately stack-neutral: `check` and `test` subsume what a JS/TS repo answers with biome, tsc and its test runner and a Go repo answers with vet and `go test`.
-*Typecheck* was an incantation posing as contract.
 
-`check`, `test`, `build` and `e2e` are an order of gates, each worth running only once the one before it passed.
-The order is kept by the verbs themselves and by the pipeline's jobs, never by the stack's task graph, which holds only what one task needs of another's output.
-`test` runs `check` first (`PLX-Repo/VerbSemantics`), so that the one verb answers both of the gates a push and the pipeline's first job ask, and a caller cannot run the tests of code that does not compile.
-`e2e` builds what its suites need and runs them, and does not run `test`: the pipeline runs `e2e` as a job of its own after `test` passed, and run by hand it answers its own gate alone.
+`check`, `test`, `build`, `e2e` and `publish` are an order of gates, each worth running only once the one before it passed.
+The order is kept by the mise tasks and by the pipeline, never by the stack's task graph, which holds only what one task needs of another's output.
+`test` runs `check` first (`PLX-Repo/VerbSemantics`), so that the one verb answers both of the gates a push asks, and a caller cannot run the tests of code that does not compile; no other verb runs another.
+`e2e` runs its suites against what `build` produced, and run by hand it answers its own gate alone.
 `test` holds every test that needs nothing but the code and the environment it provides, a database among them; it is one tier, with no split into unit and integration tests, and a package may keep finer scripts for its own use.
-`e2e` holds what needs the app built and started, which is why it comes after `build` and why the pipeline runs it on a larger machine ([§ 8 PLX-Delivery](../approaches/delivery.md)).
+`e2e` holds what needs the app built and started, which is why it comes after `build`.
 A test that skipped where its machine lacks something would pass there and fail elsewhere, and a cache would keep that pass as if the work had happened; a machine that cannot run a test therefore fails it.
-Every verb answers repo-wide, or scoped to one app or package by its name: `build`, `check` and `test` with what the named unit depends on, `e2e` with every suite that depends on it.
+`publish` puts what the repo ships into a registry, and what that means is the repo's own: an app repo pushes each app's image, a package repo publishes its packages, and a repo that publishes nothing has an empty `publish`.
+Every verb answers repo-wide, or scoped to one app or package by its name: `build`, `check` and `test` with what the named unit depends on, `e2e` with every suite that depends on it, `publish` with the named unit alone.
+Deploying is no verb of a repo: `deploy` is a command of `plx`, the same for every repo, which launches what `publish` put into the registry ([§ 6 PLX-Delivery](../approaches/delivery.md)).
+`release` is no verb either: the word is kept for cutting a version of a repo.
 Migration is deliberately not a verb: at deploy time the repo is absent and the artifact is what is present.
 Migrating is a capability of the image, declared in the app's compose file (`PLX-App/Stateful/MigrateService`) and invoked by the deploy verb through docker.
 Toolchain pinning follows § 2, so setup is `git clone && mise :dev` everywhere.
@@ -100,5 +103,5 @@ The marker's frontmatter is read by `plx` (§ 1.4 PLX).
 A change to its format that breaks an existing marker is made only in a major version (§ 1.5 PLX).
 A change that breaks no existing marker is made in a minor or a patch: a key added whose default keeps the previous behaviour, or a key removed while the behaviour stays the same.
 
-Approaches on the authors' side: [PLX-JS](../approaches/js.md), [§ 5 PLX-Delivery](../approaches/delivery.md), [PLX-Updates](../approaches/updates.md).
+Approaches on the authors' side: [PLX-JS](../approaches/js.md), [§§ 4 and 5 PLX-Delivery](../approaches/delivery.md), [PLX-Updates](../approaches/updates.md).
 On the operating side: [PLX-Delivery](../approaches/delivery.md), the hooks, `plx doctor` (§ 13.4 PLX).

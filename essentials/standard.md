@@ -311,7 +311,7 @@ The structural conventions are self-policing, and the machinery is small:
 - Section numbers are append-only within a major version; insertions wait for a major.
 - Module pages live at `contracts/<slug>.md` or `approaches/<slug>.md`, the folder being the kind (§ 1.3), and a new module is added to the map section that owns its concern in the same commit.
 
-The compendium follows the repo contract it documents: tools pinned in `mise.toml`, the five verbs, those it has no use for as no-ops that pass, hooks through hk.
+The compendium follows the repo contract it documents: tools pinned in `mise.toml`, the six verbs, those it has no use for as no-ops that pass, hooks through hk.
 
 
 ## § 2 Organisation
@@ -401,8 +401,9 @@ Everything a repo does before an artifact exists: the one way to run it, the too
 
 ### § 4.1 Repo contract
 
-A marker, mise and hk as the one executable answer to "how do I run you", and the five standard verbs `dev`, `build`, `check`, `test` and `e2e`, each answering from a fresh checkout.
-`check`, `test`, `build` and `e2e` are an order of gates that the verbs and the pipeline keep: `test` runs `check` first, and a push runs both.
+A marker, mise and hk as the one executable answer to "how do I run you", and the six standard verbs `dev`, `build`, `check`, `test`, `e2e` and `publish`, each answering from a fresh checkout, and none required to do work.
+`check`, `test`, `build`, `e2e` and `publish` are an order of gates that the mise tasks and the pipeline keep: `test` runs `check` first, and a push runs both.
+Deploying is no verb of a repo but a command of `plx`, the same for every repo ([§ 6 PLX-Delivery](../approaches/delivery.md)).
 [PLX-Repo](../contracts/repo.md) is the contract every other repo- and app-level module depends on.
 
 ### § 4.2 Toolchains
@@ -421,7 +422,7 @@ This is not possible in all cases, and the fallback is a template re-synced by `
 2. template, if the first is not possible;
 3. manual sync, if the first two are not possible.
 
-In a JS monorepo, code that does not need to cross repo boundaries can just be an unpublished package in that monorepo.
+In a JS monorepo, code that does not need to cross repo boundaries can just be an unpublished package in that monorepo, which in an app repo exports its source and builds nothing ([§ 2 PLX-JS](../approaches/js.md)).
 
 [§ 1 PLX-Updates](../approaches/updates.md) states the rule; [§ 5 PLX-Delivery](../approaches/delivery.md) is how a JS package repo publishes.
 

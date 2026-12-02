@@ -249,7 +249,7 @@ The repos that ship the methodology:
 
 | Repo | Offering |
 |---|---|
-| `tooling` | The primitives that run around an app, at the Plexus version, in one repo: the `plexus.*` Ansible collections, one per layer with its playbook (`plexus.host` for the baseline every host gets, `plexus.platform`, `plexus.infrastructure`, `plexus.ci`), and reusable Terraform modules; the thin reusable workflows that mount the ops verbs on the forge; the templates a repo or an app is generated from, under `templates/`; `plx` itself as `@plexus-ms/cli` with `@plexus-ms/lib`, the template engine as `@plexus-ms/cli-template` (`plx-template`), and the CI verbs as `@plexus-ms/cli-ci` (`plx-ci`); `plx-dev`, the unpublished tool that cuts a version; and the shared Renovate preset every Plexus repo extends in one line. |
+| `tooling` | The primitives that run around an app, at the Plexus version, in one repo: the `plexus.*` Ansible collections, one per layer with its playbook (`plexus.host` for the baseline every host gets, `plexus.platform`, `plexus.infrastructure`, `plexus.ci`), and reusable Terraform modules, among them the one that creates a runner host; the thin reusable workflows by which a package repo and an operations repo mount the verbs on the forge; the templates a repo or an app is generated from, under `templates/`; `plx` itself as `@plexus-ms/cli` with `@plexus-ms/lib`, the template engine as `@plexus-ms/cli-template` (`plx-template`), and the CI verbs as `@plexus-ms/cli-ci` (`plx-ci`); `plx-dev`, the unpublished tool that cuts a version; and the shared Renovate preset every Plexus repo extends in one line. |
 | `libraries` | The primitives an app imports, the published `@plexus-ms/*` libraries for the web/Node/TypeScript world, each on its own semver: the `std` utilities, the shared tool configs `@plexus-ms/config`, and over time the reusable application plumbing that keeps each app's domain core small. |
 | `compendium` | This map, the modules, the manifesto, and the supporting reference docs. |
 
@@ -257,7 +257,7 @@ The templates in `tooling`, from which `plx new` generates a unit and by which `
 
 - `repo-turbo`, a tenant app repo: a Turborepo monorepo with `apps/` consuming the packages, or with `publishes_packages` a package repo.
 - `app-nextjs`, a Next.js app inside an app repo: contract-verb scripts, Dockerfile, `compose.yaml` with the contract labels.
-- `repo-operations`, a tenant's operations repo: one thin playbook per layer mounting the collection's, on request the infrastructure layer's and the CI layer's, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, the `apps/` directory and workflow for third-party apps.
+- `repo-operations`, a tenant's operations repo: one thin playbook per layer mounting the collection's, on request the infrastructure layer's, the Terraform root `ci/` for a tenant with runner hosts of its own, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, the `apps/` directory and workflow for third-party apps.
 - `e2e-playwright`, an app's end-to-end suite inside an app repo: a workspace package at `e2e/<app>` that starts the app's build output and runs its specs with Playwright ([§ 3 PLX-JS](../approaches/js.md)).
 - `updates`, beside either repo template: the update bot's configuration and the workflow that runs `plx update` ([PLX-Updates](../approaches/updates.md)).
 
@@ -489,7 +489,7 @@ More approaches to background jobs and centralized orchestration may follow in t
 
 ## § 6 Delivery
 
-From a tested commit to a running container or a published package: four jobs made of the repo's verbs and the ops verbs, the workflows that mount them, the caches they share, branches and promotion, and what happens when a deploy fails.
+From a tested commit to a running container or a published package: one job of the repo's verbs and one of the deploy verb, the workflows that mount them, where they run and the caches they share, branches and promotion, and what happens when a deploy fails.
 One module covers the span, [PLX-Delivery](../approaches/delivery.md); the subsections below point into it.
 
 ### § 6.1 Branch model
@@ -498,7 +498,7 @@ One module covers the span, [PLX-Delivery](../approaches/delivery.md); the subse
 [§ 3 PLX-Delivery](../approaches/delivery.md).
 
 Deferred: whether an app repo's branch names must match the environment names of its records ([PLX-Environment](../contracts/environment.md)), so that a branch and its environment have one name.
-Until then `plx-ci plan` maps `main` to `production` and `develop` to `staging`, in one place.
+Until then the deploy verb maps `main` to `production` and `develop` to `staging`, in one place.
 Revisited when a second tenant runs the environment record, which is also when PLX-Environment is promoted.
 
 ### § 6.2 Deployment and promotion
@@ -508,14 +508,14 @@ The app is the unit of deployment, the repo the unit of promotion: a merge build
 
 ### § 6.3 Verbs, workflows and the pipeline
 
-Four jobs, each a verb: `test` (`check`, then the tests beside the code), `e2e` per app with work (its build and the suites that need it), `publish` and `deploy` per app.
-A workflow is the occasion that mounts them, `on_commit`, `on_pr` and `on_push`: `test` on every commit, `test` and `e2e` on every pull request, all four on the environment branches.
-The plan gives an app an `e2e` job only where the trusted cache lacks its build or the `e2e` of one of its suites, so a run on content already tested launches no large machine.
-An app's image is a copy of the build output its `e2e` tested, made once per content, keyed by the hash of its build, and deployed from the registry on promotion; that it was tested follows from the order of the jobs.
+Two jobs: `repo` runs the repo's verbs `test`, `build`, `e2e` and `publish` in one checkout, in that order, and `deploy` runs the deploy verb, a command of `plx`.
+A workflow is the occasion that mounts them, `on_commit`, `on_pr` and `on_push`: `test` on every commit, through `e2e` on every pull request, through `publish` and then `deploy` on the environment branches.
+An app repo's workflows are rendered in full by its template, and Turbo decides inside the job what runs and what is replayed.
+An app's image is a copy of the build output its `e2e` tested, made once per content, keyed by the hash of its build, and deployed from the registry on promotion; that it was tested follows from the order of the steps.
 Turbo's remote caches replay a task whose inputs did not change: a shared one for `check` and `test` that development machines write as well, and a trusted one for `build` and `e2e` that only CI writes.
 The forge holds the runs and schedules the jobs, so no tenant operates a CI control plane; a tenant may operate the machines the jobs run on.
 [§§ 1 and 2 PLX-Delivery](../approaches/delivery.md).
-Where the jobs run, the forge's runners, a runner host of the tenant's own, or slots on that host with a throwaway cloud instance per `e2e` job, is [§ 8 PLX-Delivery](../approaches/delivery.md).
+Where the jobs run, the forge's runners or slots on runner hosts of the tenant's own, is [§ 8 PLX-Delivery](../approaches/delivery.md).
 
 ### § 6.4 Deploy semantics
 
@@ -618,7 +618,7 @@ A Debian machine an operator can reach over SSH, with a stable name, outbound in
 
 Not covered.
 A tenant on a provider's cloud has nothing to do below the host contract; which providers, which machine shapes, and how the operations repo records them is still to be written.
-What exists is the maintainers' field record of the one provider they run throwaway CI instances on, the [Exoscale field notes](../approaches/exoscale.md).
+What exists is the Terraform module of `tooling` that creates a runner host on one provider ([§ 8 PLX-Delivery](../approaches/delivery.md)), and the maintainers' field record of another, the [Exoscale field notes](../approaches/exoscale.md).
 
 ### § 8.3 Virtualisation
 
@@ -795,7 +795,7 @@ Also of no requirement, it checks the markers as configuration (§ 1.4): the roo
 
 The verbs of a tenant repo and of an operator of many repos are commands of `plx`, the published `@plexus-ms/cli`.
 They are the workspace map, the repo's checks (§ 13.4), a repo or an app created from templates, a repo's files brought in line with its markers, a repo's pull of a version and its loop over many repos (§ 13.3), the requirements check (§ 1.8), the changeset a bump owes, and `deploy-targets` and `deploy`.
-The CI verbs of § 6.3 are in `plx-ci` beside it, and the template engine is `plx-template`, a tool of its own that `plx` renders and merges with.
+What a job of § 6.3 needs beyond the repo's verbs, preparing itself and making an image, is in `plx-ci` beside it, and the template engine is `plx-template`, a tool of its own that `plx` renders and merges with.
 A tenant repo pins the tools in its `mise.toml` at the Plexus version, written by the version, and its CI runs those pins.
 Cutting a version (§ 1.5) is the upstream's alone and is not in any published tool.
 [PLX-CLI](../approaches/cli.md) is the module: why the tool replaced the scripts, what it must not become, and the verbs still to be written.

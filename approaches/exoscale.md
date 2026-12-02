@@ -101,7 +101,6 @@ A role per credential, each able to do nothing else, and the daily set separated
 | self-delete, from user-data | `list-instances` (the CLI resolves an instance by listing, even by id), `get-instance`, `delete-instance`, `get-operation` | none |
 | storage, CI's caches (`test`, `e2e`, `publish`) | object reads and writes on the shared and the trusted cache bucket | the two cache buckets and their lifecycle rules |
 | storage, the shared cache (a development machine, a cloud session) | object reads and writes on the shared cache bucket alone | none |
-| storage, the runner host's registry pair | object reads and writes on the pair's weekly buckets, `create-bucket` for the week's bucket | none |
 
 Whether IAM can restrict the self-delete role to instances carrying a label is unverified; today it can delete any instance of the organisation.
 

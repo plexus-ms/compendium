@@ -30,8 +30,8 @@ The operations template mounts the platform layer as the playbook the `plexus.pl
 The playbook is re-runnable in whole at any time against any host of the group, and every play carries its layer as a tag and every role its own name, so that a part of it is run with `--tags` and `--limit`.
 
 One playbook per layer: `plexus.platform.playbook` for the app hosts, and beside it `plexus.infrastructure.playbook` ([PLX-Infrastructure](infrastructure.md)) for a tenant that has that layer.
-Each targets fixed inventory groups, so that the playbook can be shipped rather than templated.
-The CI layer's, `plexus.ci.playbook`, takes no inventory: a runner host runs it on itself ([§ 8 PLX-Delivery](delivery.md)).
+These two target fixed inventory groups, so that the playbook can be shipped rather than templated.
+The CI layer's, `plexus.ci.playbook`, targets no group and takes no inventory: a runner host runs it on itself ([§ 8 PLX-Delivery](delivery.md)).
 The platform playbook has four plays on the group `platform`:
 
 - the host baseline (§ 2, tagged `host`);

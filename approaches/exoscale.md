@@ -102,7 +102,7 @@ A role per credential, each able to do nothing else, and the daily set separated
 | self-delete, called from user-data | `list-instances` (the CLI resolves an instance by listing, even by id), `get-instance`, `delete-instance`, `get-operation` | none |
 | storage, a runner host's cache servers | object reads and writes on the two cache buckets | the two cache buckets and their lifecycle rules |
 
-Whether IAM can restrict the self-delete role to instances carrying a label is unverified; a role so restricted can delete any instance of the organisation.
+Whether IAM can restrict the self-delete role to instances carrying a label is unverified; without such a restriction the role can delete any instance of the organisation.
 
 
 ## § 6 Rejected providers and shapes for throwaway instances

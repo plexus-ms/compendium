@@ -45,7 +45,7 @@ The platform's operator owes a record for every deployment the tenant runs, kept
 The platform playbook renders exactly what the record says, nothing more, and re-creates the containers whose environment changed.
 
 The deployer owes to read the record and nothing else for its target.
-`plx deploy-targets --environment <name>`, on a checkout of the tenant's operations repo, prints each app's target in that environment; [PLX-Tenancy](tenancy.md) fixes that repo as the one operations repo of the organisation.
+`plx deploy-targets --environment <name>`, on a checkout of the tenant's operations repo, prints each app's target in that environment, and `plx deploy` with `--inventory` reads the same records itself; [PLX-Tenancy](tenancy.md) fixes that repo as the one operations repo of the organisation.
 An app without a record there has no deployment there, and the deployer deploys nothing for it rather than inventing a target.
 The deployer never writes to the record, never holds a copy of it, and never carries a target of its own once it reads the record.
 

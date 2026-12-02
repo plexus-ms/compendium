@@ -57,8 +57,9 @@ Rotating such a value is a two-step act, the running service told first, the vau
 1Password grants access per vault, so the vaults are cut by who reads them, not by app.
 `<tenant>` is read by the platform playbooks and holds the runtime secrets.
 It has one item per app with one section per environment (`op://<tenant>/<app>/production/<field>`, `staging` for the second environment, a further section for a further environment), and one item per shared service or host thing.
-`<tenant>-ci` is read by the CI's service account and holds CI's own credentials by service, and one item per app for its build-time secrets, `app_<app>`.
-The app's item has no environment dimension, because an image is built once and promoted ([§ 4 PLX-Delivery](delivery.md)); which items exist is [§ 8 PLX-Delivery](delivery.md).
+`<tenant>-ci` is read by the CI's service account and holds CI's own credentials by service, and one item per app repo for its build-time secrets, `repo_<repo>`.
+That item has no environment dimension, because an image is built once and promoted ([§ 4 PLX-Delivery](delivery.md)); which items exist is [§ 8 PLX-Delivery](delivery.md).
+`<tenant>-ci-host` is read by the tenant's runner hosts alone, when they are set up, and reaches no job.
 The repo then holds one Actions secret, the service account token, and every job loads what it needs from the vault by pointer, so a rotation is a change in the vault and nothing in the repo.
 Hosts and other non-secret facts never go into a vault.
 The deploy target of an app per environment is the platform inventory's record ([PLX-Environment](../contracts/environment.md)), and sensitivity is the one property that forces a value out of git.

@@ -35,7 +35,7 @@ Across tenants, only upstream methodology travels.
 Anything that can live behind a stable interface propagates as a versioned dependency:
 
 - the `@plexus-ms/*` packages, extended in one line;
-- the reusable workflows and the verbs they mount, by the version tag of `tooling` and the `plx` published from it;
+- the reusable workflows of package and operations repos, by the version tag of `tooling`, and the verbs every workflow mounts, by the `plx` published from it;
 - the `plexus.*` Ansible collections, installed from the version tag of `tooling`;
 - the shared update-bot preset.
 
@@ -169,7 +169,7 @@ A run that takes a version names its reason in the pull request, so a reviewer k
 `plx update --recursive` runs the same verb, under the same rule, in every generated repo under a directory, for an operator with many repos checked out side by side; it reads the versions and checks the login once for all of them.
 
 The verb needs an identity of the tenant's own, because a push with the workflow token starts no checks, and the pull request should be opened by something the tenant controls.
-That identity is the tenant's one GitHub App, the App its CI already uses ([§ 8 PLX-Delivery](delivery.md)), installed on its repos with contents, pull requests and workflows write, the last because every version moves the workflow refs.
+That identity is the tenant's one GitHub App, the App its CI already uses ([§ 8 PLX-Delivery](delivery.md)), installed on its repos with contents, pull requests and workflows write, the last because a version changes the files of the repo's workflows.
 The mount takes the App's client ID and key from the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY` where a repo or its organisation holds them, and from the item `github-app` of the CI vault otherwise.
 On GitHub Free, organisation secrets and variables reach public repositories only.
 A repo that has neither fails the run with one line naming both: a repo that takes no version is to be seen, not skipped.

@@ -46,13 +46,11 @@ Where a marker lists templates, `new` of an app and `apply` run only when the ro
 Beside the checks of the requirements, `doctor` checks the markers as configuration (§ 13.4 PLX), as findings of no requirement that no deviation silences.
 The checks against the templates run only where the running `plx` is the version the root marker names, and are skipped with a line saying so otherwise; the headers of its source state each check and its scope.
 
-The ops verbs are mounted on the forge by the thin reusable workflows next to the tool in `tooling`, which call the `plx` the tenant repo pins, and are run by hand from a checkout otherwise.
+The ops verbs are mounted on the forge, in an app repo by the workflows its template renders in full, and in a package repo and an operations repo by the thin reusable workflows next to the tool in `tooling` ([§ 2 PLX-Delivery](delivery.md)); both call the `plx` the tenant repo pins, and the verbs are run by hand from a checkout otherwise.
 The workflows carry no logic, only the mounts.
 
-`plx-ci` carries the CI verbs ([§ 8 PLX-Delivery](delivery.md)), at the Plexus version from the same repo.
-Every strategy runs `plan` and `publish`, which read the strategy and the overlay from `CI_STRATEGY` and `CI_OVERLAY`.
-Under `hybrid` the instances have verbs of their own, `hybrid create-instances`, `destroy-instances` and `sweep-instances`.
-Each is one line of a reusable workflow and runnable by hand with the same keys in the environment.
+`plx-ci` carries what a CI job needs beside the repo's verbs and the ops verbs, at the Plexus version from the same repo: `setup`, the one step that prepares a job ([§ 8 PLX-Delivery](delivery.md)), and `image`, the `publish` script that makes an app's image ([§ 4 PLX-Delivery](delivery.md)).
+Each is one line of a workflow or a script and runnable by hand with the same keys in the environment.
 It is a package of its own so that the CI of one tenant can change without moving every tenant's `plx`, and so that an operations repo, which builds nothing, carries only the base.
 
 `plx-template` is the template engine, at the Plexus version from the same repo, and `plx` depends on it as a library.
@@ -110,7 +108,7 @@ An operations repo has no Node toolchain, only the runtime the two tools run on,
 A few hundred lines of TypeScript with a YAML dependency read at least as well as awk, and they take unit tests in the ordinary way.
 Integration tests in `tooling` fake mise, docker, curl, `gh` and `npm`.
 
-Taking a version moves the workflow refs and the tool's pin alike, in one pull request per consumer, so the verbs a workflow asks for are the ones the pinned `plx` has.
+Taking a version moves the tool's pins and the workflows alike, re-rendered in an app repo and by their refs elsewhere, in one pull request per consumer, so the verbs a workflow asks for are the ones the pinned `plx` has.
 A workflow that asks for a verb the pinned `plx` lacks fails as a usage error, loudly.
 
 The tool that cuts the version is neither pinned nor published (§ 1.5 PLX).

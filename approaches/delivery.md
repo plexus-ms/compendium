@@ -47,10 +47,10 @@ This section binds every repo that mounts a verb on the forge.
 A workflow is a mount, named after the occasion that runs the verbs, and a step of it is one command: logic lives in `plx-ci` and `plx`, never in workflow YAML.
 
 **An app repo** carries three workflows, which `repo-turbo` renders in full.
-None of them calls a reusable workflow or an action of `plexus-ms`, so none carries a Plexus version, and the `plx` and `plx-ci` pins in the repo's `mise.toml` are the one version its CI runs.
+None of them calls a reusable workflow or an action of `plexus-ms`.
 The pipeline is two jobs.
-The job `repo` runs the repo verbs in one checkout, with these steps: the checkout, mise, `plx-ci setup repo`, then `mise run test`, `mise run build`, `mise run e2e` and `mise run publish`, as far as its workflow goes.
-The job `deploy` runs `plx deploy`, after `plx-ci setup deploy` and a checkout of the operations repo.
+The job `repo` runs the repo verbs in one checkout, with these steps: the checkout, mise, `plx-ci setup repo`, then `mise run test`, `mise run build`, `mise run e2e` and `mise run publish`, as far as its workflow goes, with the `plx` and `plx-ci` the repo's `mise.toml` pins.
+The job `deploy` reads nothing of the repo's mise configuration and runs nothing of its code: it installs node, `plx` and `plx-ci` at the versions the template writes into `on_push`, the Plexus version among them, then runs `plx-ci setup deploy`, checks out the operations repo and runs `plx deploy`.
 
 | Workflow | Started by | The job `repo` runs | Then |
 |---|---|---|---|
@@ -262,7 +262,7 @@ A red staging deploy directly falsifies `develop`'s prod-readiness, hence the pr
 
 > - `PLX-Delivery/PrivateRunners`: A runner of the tenant's own MUST serve only that tenant's private repos.
 > - `PLX-Delivery/CIVault`: What a CI job reads MUST live in the vault `<owner>-ci` ([§ 3 PLX-Secrets](secrets.md)), and what a runner host reads when it is set up in the vault `<owner>-ci-host`, which no job reads; a job MUST read `<owner>-ci` through its runner's Connect server or with one service account token, which is then the one CI secret its repo holds, and CI's credentials MUST reach a workflow in no other way; the one exception is the credentials of the tenant's GitHub App, which a repo that reads nothing else from the vault MAY hold on the forge instead, as the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY`.
-> - `PLX-Delivery/TrustedCache`: A key of the tenant's cache buckets MUST NOT be held outside its runner hosts and the vault `<owner>-ci-host`, and a token of a trusted cache server MUST NOT be held outside the runner hosts, CI's vaults and CI's jobs; a development machine or an agent session MAY hold the token of a shared cache server.
+> - `PLX-Delivery/TrustedCache`: A key of the tenant's cache buckets MUST NOT be held outside its runner hosts and the vault `<owner>-ci-host`, and a token of a trusted cache server MUST NOT be held outside the runner hosts, the vaults `<owner>-ci` and `<owner>-ci-host`, and CI's jobs; a development machine or an agent session MAY hold the token of a shared cache server.
 
 This section binds every repo that mounts a verb on the forge, and the tenant that keeps runner hosts and caches.
 Three questions of the template decide where a repo's jobs run and what they reach, each answered per repo and a fact rather than a secret:
@@ -277,9 +277,9 @@ While the tenant's runner hosts are down, `CI_STRATEGY=github` puts the next run
 **Slots.**
 A runner host runs container slots of two kinds, named for the jobs they run, and a job asks for one by its label, `ci-repo` or `ci-delivery`; under `github` it asks for `ubuntu-latest`.
 A `repo` slot runs a repo's own code, the job `repo` of an app repo among it.
-It shares the host's tool caches and pnpm store with the other `repo` slots, holds the tokens of the host's cache servers, and never holds the deploy key.
+It shares the host's tool caches, pnpm store and Playwright's browsers with the other `repo` slots, and holds the tokens of the host's cache servers.
 A `delivery` slot runs `deploy` and nothing of a repo's code, mounts nothing another job can write, and holds no cache token.
-A job on a `repo` slot can therefore change a tool or a stored package that a later job there runs, a build that holds the trusted cache's token and the server-actions key among them; that is accepted inside CI, which is the trusted cache's boundary, since no `repo` slot holds the deploy key.
+A job on a `repo` slot can therefore change a tool or a stored package that a later job there runs, a build that holds the trusted cache's token and the server-actions key among them; that is accepted inside CI, which is the trusted cache's boundary, as long as a `repo` slot cannot read the deploy key, which holds on a host without a Connect server (below).
 The role `actions_runners` takes the slots as a map by kind, each with a count and a memory cap, and its defaults in `tooling` say how a slot registers: just in time, for one job in a fresh container of the environment image, so that nothing registered outlives its job and no registration token is stored.
 
 **The runner host** holds its slots, the BuildKit service, its two cache servers and the environment image, and runs nothing else.
@@ -290,14 +290,15 @@ The host drops all traffic to the provider's metadata addresses, where the user-
 A host with a `delivery` slot joins the tenant's overlay, since `deploy` reaches the app hosts over it, and so does the cache host (below); a host with `repo` slots alone needs none.
 
 A runner host is created and destroyed with Terraform.
-`tooling` ships a module that creates one runner host from a few variables, its name, its machine type and location, its slots by kind and whether it serves its caches on the overlay, and renders the user-data itself.
-The tenant's operations repo holds a Terraform root in `ci/`, rendered by `repo-operations`, which calls the module once per host of a map of hosts; the service account token reaches it as an `op://` pointer.
-A host is added to the map and applied to create it, and removed and applied to destroy it, and the root's state says which hosts exist.
+`tooling` ships two modules: one renders the user-data for a machine of any kind, and one creates a runner host on Hetzner Cloud from a few variables, its name, its machine type and location, its slots by kind and whether it serves its caches on the overlay, behind a provider firewall that admits nothing inbound but SSH from the networks the tenant names.
+Under `byom` the tenant's operations repo holds a Terraform root in `ci/`, rendered by `repo-operations`, which calls that module once per entry of a map of hosts, and its task `ci-hosts` runs Terraform there with the provider's token and the bootstrap token resolved from `op://` pointers.
+A host is added to the map and applied to create it, and removed and applied to destroy it, and the root's state, which the tenant keeps somewhere durable, says which hosts exist.
+Before an apply removes or replaces a host, the operator runs `ci-runner-unregister` on it as root, which takes its runners off the forge, waiting for the jobs in flight or, with `--now`, stopping them.
 A runner host is replaced, never updated: a new Plexus version or a new slot configuration is a new machine, and the old one is destroyed.
 The playbook can be run again by hand on the host, and nothing schedules it; nothing starts or destroys a runner host by itself, and no playbook run from outside manages one.
 
 **The environment image** is the one machine a job meets on a slot and on an agent's Linux machine: the official runner with mise, `plx-ci`, the vault's CLI and Docker's client, built on the runtime base image of `app-nextjs`, so that a build in it runs on the Debian release of the image that ships, published from `tooling` at the Plexus version and pinned by the role.
-Every slot runs it unprivileged on the host's network, without a Docker socket, which would be root on the host, under the engine's `no-new-privileges` and the memory cap of its kind.
+Every slot runs it on the host's network with no capability, so without sudo, without a Docker socket, which would be root on the host, and under the memory cap of its kind.
 
 **The BuildKit service** builds the images of `publish` for every slot, one daemon on the host's loopback that the role names to every slot as `BUILDKIT_HOST`; the role's defaults in `tooling` state how it is reached and fenced.
 It is shared by every job on the host, and so are its bounded memory and its layer cache: any job that reaches it can prune the cache, and a step that read a secret through a mount is reused by another job's build with the first job's secret (§ 4).
@@ -309,7 +310,7 @@ Each tenant keeps two buckets, with a lifecycle rule that expires objects after 
 - the trusted bucket, `<owner>-ci-turbo-trusted`, holds `build` and `e2e`, and is written by CI alone (`PLX-Delivery/TrustedCache`).
 
 Every runner host runs two long-lived cache servers, one per bucket, for its own slots: the shared one on port 8585 and the trusted one on port 8586 of the host's loopback.
-The host generates their tokens when it is set up and hands them to its `repo` slots alone, and keeps the buckets' keys in files only root can read.
+The host generates their tokens when it is set up, hands them to its `repo` slots alone and sends them nowhere else, and keeps the buckets' keys in files only root can read.
 Any number of hosts serve the same two buckets, so every machine of the tenant sees one cache, and no job starts a cache server.
 One permanent runner host per tenant, the cache host, also serves the two servers on its overlay address, with fixed tokens from the vault: its one pair of servers listens on every address, with the fixed tokens for its own slots too, and its firewall admits the two ports on loopback and on the overlay alone.
 The shared server's fixed token is given to development machines and agent sessions; the trusted server's is held by CI alone, for a job on the forge's runners.
@@ -348,7 +349,9 @@ What a job reads lives in the vault `<owner>-ci`, and `plx-ci setup` reads it th
 What a runner host reads when it is set up lives in a vault of its own, `<owner>-ci-host`, and reaches no job: the key of the tenant's GitHub App, the buckets' keys, the overlay's setup key, the Connect server's credentials, and the cache host's fixed tokens.
 Whether a repo's workflows hand their jobs the service account token of `<owner>-ci` is the answer `ci_service_account`; with no, they do not mention it, for a repo whose jobs all read the vault through a Connect server.
 1Password limits the reads of a service account per hour and per day, which a day of CI can exhaust on 1Password's smaller tiers.
-A runner host runs a **Connect server** of its own (`actions_runners_connect`), an encrypted copy of the CI vault on loopback whose address and token every slot carries, where one set of Connect credentials can serve several hosts; where it cannot, its jobs read the vault with the service account.
+A runner host runs a **Connect server** of its own where the tenant asks for one (`actions_runners_connect`), an encrypted copy of the CI vault on loopback whose address and token every slot carries, so that its jobs' reads leave that budget alone; without one, its jobs read the vault with the service account.
+Whether one set of Connect credentials serves several hosts at once is untried.
+The Connect server's token reads every secret of the CI vault, so on a host that runs one a `repo` slot can read the deploy key.
 
 The GitHub App is the tenant's one App and the tenant's own, installed on every repo that mounts a verb.
 It holds `Contents: write`, `Pull requests: write` and `Workflows: write`, for the pull request by which a repo takes a version and the changeset a bump owes, which covers the read of the operations repo; for the runners, `Self-hosted runners: write` on the organisation, or `Administration: write` on the one repository they register at.
@@ -360,7 +363,7 @@ The two mounts that only push, `_plx-update.yml` and `_changeset.yml`, take the 
 - The vault `<owner>-ci` with the items above, whose service account token is the one CI secret of a repo; the App, installed on every repo; and on each inventory file that holds app records, its `plexus_deploy_target`.
   A tenant with no app to deploy and no vault sets `GH_CLIENT_ID` and `GH_PRIVATE_KEY` at its organisation instead.
 - The caches, for a tenant that keeps them: the two buckets with their lifecycle rule, and a storage key for each in `<owner>-ci-host`.
-- Under `byom`: the vault `<owner>-ci-host` with its items and a service account that reads it alone, the hosts in the map of the operations repo's `ci/`, and, where a host runs one, a Connect server in 1Password with access to the CI vault alone.
+- Under `byom`: the vault `<owner>-ci-host` with its items and a service account that reads it alone, the hosts in the map of the operations repo's `ci/` with the provider's token its pointer names and a durable place for its state, and, where a host runs one, a Connect server in 1Password with access to the CI vault alone.
 - Under `netbird`: a setup key whose policy allows the app hosts' SSH and the cache host's ports, and the policy that admits only CI's ephemeral peers to the cache host's trusted port.
 
 Two trade-offs are named rather than implied.
@@ -371,12 +374,12 @@ Where a runner host shares a hypervisor with production, CI is down whenever pro
 ## Maintaining
 
 The delivery verbs are commands of `plx` and `plx-ci` ([PLX-CLI](cli.md)), and the workflows that mount them carry no logic of their own.
-Both ship from `plexus-ms/tooling` at the Plexus version: the tools on npm, the reusable workflows by the version tag, and an app repo's workflows in `repo-turbo`, which pin no version of their own.
-A tenant repo pins both tools in its `mise.toml`, and the pins move when the repo takes a version ([§ 3 PLX-Updates](updates.md)), so the verbs a workflow asks for are the ones the pinned tools have.
+Both ship from `plexus-ms/tooling` at the Plexus version: the tools on npm, the reusable workflows by the version tag, and an app repo's workflows in `repo-turbo`.
+A tenant repo pins both tools in its `mise.toml`, its job `deploy` names them at the same version, and the pins move when the repo takes a version ([§ 3 PLX-Updates](updates.md)), so the verbs a workflow asks for are the ones the pinned tools have.
 Each verb's source file and each workflow states in its header what it does step by step.
 The verbs are tested in `tooling`, the deploy verb against a fake `ssh` and a fake `docker`, and `tooling`'s `e2e` creates each template as a newborn with `plx new` and runs the newborn's own verbs ([PLX-Updates](updates.md)).
 A workflow is forge-specific and disposable, while a verb is portable and permanent, which is why logic never lives in the YAML.
-A runner host is the playbook of `plexus.ci` with its roles `actions_runners` and `turbo_cache`, and the Terraform module beside them, which is written for Hetzner Cloud and for no other provider.
+A runner host is the playbook of `plexus.ci` with its roles `actions_runners` and `turbo_cache`, and the Terraform modules beside them, `ci_runner_host_user_data` and `hcloud_ci_runner_host`; Hetzner Cloud is the one provider a module is written for.
 The upstream repos that are no template's consumer (`tooling` and `compendium`) mount `_check.yml` by hand: `tooling` with `test` on a push and `test`, then `e2e`, on a pull request, the compendium with `test` on a push.
 
 §§ 4 to 6 carry no requirements: what they describe is done by the tooling and the templates, and the requirements the deploy verb serves are PLX-App's.

@@ -19,7 +19,7 @@ This module is the `plx` family of command-line tools:
 `plx`, `plx-ci` and `plx-dev` are built on `@plexus-ms/lib`.
 `@plexus-ms/lib` renders and merges templates through `plx-template`, which depends on no Plexus package.
 
-A repo takes `plx` and `plx-ci` as one line each in its `mise.toml` tools table, written by the repo templates and moved with each version the repo takes, and its workflows call the pins; `plx-template` arrives as a dependency of `plx`, at the same version.
+A repo takes `plx` and `plx-ci` as one line each in its `mise.toml` tools table, written by the repo templates and moved with each version the repo takes, and its workflows call the pins, but for an app repo's job `deploy`, which installs both at the same version itself; `plx-template` arrives as a dependency of `plx`, at the same version.
 The page states the case for the tool and the rules that keep it a bag of verbs rather than a system; it is a candidate, so it states no requirements yet.
 
 
@@ -35,7 +35,7 @@ The page states the case for the tool and the rules that keep it a bag of verbs 
 - `requirements`, the standard's requirements check (§ 1.8 PLX);
 - `changeset`, the changeset a dependency bump owes ([§ 5 PLX-Delivery](delivery.md));
 - `umbrella up` and `umbrella down`, one pnpm workspace over several clones for developing a package in the app of another repo ([§ 5 PLX-Delivery](delivery.md));
-- `deploy-targets` and `deploy`, the ops verbs ([§ 6 PLX-Delivery](delivery.md)).
+- `deploy-targets` and `deploy`, the ops verbs ([§ 6 PLX-Delivery](delivery.md)): `deploy` takes one app to one host (`plx deploy <target> <app> --image <ref>`), or every app of a checkout that has a record in an environment of the inventory (`plx deploy --inventory <path>`), the environment following from the forge's event and branch in a job and given by hand with `--environment <name>`.
 
 `new` tells a repo from an app by where the directory lies: inside a repo whose root holds a marker, it creates an app with the root marker's answers, and anywhere else a repo.
 A repo is created from its repo template with `updates` beside it, as in `plx new <dir> repo-turbo updates` or `plx new <dir> repo-operations updates` ([PLX-Updates](updates.md)).
@@ -46,13 +46,11 @@ Where a marker lists templates, `new` of an app and `apply` run only when the ro
 Beside the checks of the requirements, `doctor` checks the markers as configuration (§ 13.4 PLX), as findings of no requirement that no deviation silences.
 The checks against the templates run only where the running `plx` is the version the root marker names, and are skipped with a line saying so otherwise; the headers of its source state each check and its scope.
 
-The ops verbs are mounted on the forge by the thin reusable workflows next to the tool in `tooling`, which call the `plx` the tenant repo pins, and are run by hand from a checkout otherwise.
+The ops verbs are mounted on the forge, in an app repo by the workflows its template renders in full, and in a package repo and an operations repo by the thin reusable workflows next to the tool in `tooling` ([§ 2 PLX-Delivery](delivery.md)); both call `plx` at the version the repo is on, and the verbs are run by hand from a checkout otherwise.
 The workflows carry no logic, only the mounts.
 
-`plx-ci` carries the CI verbs ([§ 8 PLX-Delivery](delivery.md)), at the Plexus version from the same repo.
-Every strategy runs `plan` and `publish`, which read the strategy and the overlay from `CI_STRATEGY` and `CI_OVERLAY`.
-Under `hybrid` the instances have verbs of their own, `hybrid create-instances`, `destroy-instances` and `sweep-instances`.
-Each is one line of a reusable workflow and runnable by hand with the same keys in the environment.
+`plx-ci` carries what a CI job needs beside the repo's verbs and the ops verbs, at the Plexus version from the same repo: `setup`, the one step that prepares a job ([§ 8 PLX-Delivery](delivery.md)), and `image`, the `publish` script that makes an app's image ([§ 4 PLX-Delivery](delivery.md)).
+Each is one line of a workflow or a script and runnable by hand with the same keys in the environment.
 It is a package of its own so that the CI of one tenant can change without moving every tenant's `plx`, and so that an operations repo, which builds nothing, carries only the base.
 
 `plx-template` is the template engine, at the Plexus version from the same repo, and `plx` depends on it as a library.
@@ -110,7 +108,7 @@ An operations repo has no Node toolchain, only the runtime the two tools run on,
 A few hundred lines of TypeScript with a YAML dependency read at least as well as awk, and they take unit tests in the ordinary way.
 Integration tests in `tooling` fake mise, docker, curl, `gh` and `npm`.
 
-Taking a version moves the workflow refs and the tool's pin alike, in one pull request per consumer, so the verbs a workflow asks for are the ones the pinned `plx` has.
+Taking a version moves the tool's pins and the workflows alike, re-rendered in an app repo and by their refs elsewhere, in one pull request per consumer, so the verbs a workflow asks for are the ones the pinned `plx` has.
 A workflow that asks for a verb the pinned `plx` lacks fails as a usage error, loudly.
 
 The tool that cuts the version is neither pinned nor published (§ 1.5 PLX).

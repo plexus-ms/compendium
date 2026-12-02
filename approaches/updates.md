@@ -35,13 +35,13 @@ Across tenants, only upstream methodology travels.
 Anything that can live behind a stable interface propagates as a versioned dependency:
 
 - the `@plexus-ms/*` packages, extended in one line;
-- the reusable workflows and the verbs they mount, by the version tag of `tooling` and the `plx` published from it;
+- the reusable workflows of package and operations repos, by the version tag of `tooling`, and the verbs every workflow mounts, by the `plx` published from it;
 - the `plexus.*` Ansible collections, installed from the version tag of `tooling`;
 - the shared update-bot preset.
 
 Fix once → bump version → a PR in every consumer repo.
 Every pin has exactly one writer.
-The pins that name the Plexus version (the workflow refs, the collection pin, the `plx` pin) are written with each version, all in one pull request per consumer.
+The pins that name the Plexus version (the `plx` pin, and where a repo has them the versions of `plx` and `plx-ci` the job `deploy` of an app repo installs, the collection pin, the module ref of the operations repo's `ci/`, and the refs of the reusable workflows of a package repo or an operations repo) are written with each version, all in one pull request per consumer.
 The update bot proposes every other pin and never those, and a template states no other version at all, only the majors its own files rely on (§ 3).
 A pin written with a version lives in a file the template owns.
 The initiative's libraries are not such pins: they carry versions of their own (§ 1.5 PLX), and the bot moves them like any dependency (§ 2).
@@ -169,7 +169,7 @@ A run that takes a version names its reason in the pull request, so a reviewer k
 `plx update --recursive` runs the same verb, under the same rule, in every generated repo under a directory, for an operator with many repos checked out side by side; it reads the versions and checks the login once for all of them.
 
 The verb needs an identity of the tenant's own, because a push with the workflow token starts no checks, and the pull request should be opened by something the tenant controls.
-That identity is the tenant's one GitHub App, the App its CI already uses ([§ 8 PLX-Delivery](delivery.md)), installed on its repos with contents, pull requests and workflows write, the last because every version moves the workflow refs.
+That identity is the tenant's one GitHub App, the App its CI already uses ([§ 8 PLX-Delivery](delivery.md)), installed on its repos with contents, pull requests and workflows write, the last because a version changes the files of the repo's workflows.
 The mount takes the App's client ID and key from the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY` where a repo or its organisation holds them, and from the item `github-app` of the CI vault otherwise.
 On GitHub Free, organisation secrets and variables reach public repositories only.
 A repo that has neither fails the run with one line naming both: a repo that takes no version is to be seen, not skipped.

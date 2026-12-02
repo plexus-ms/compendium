@@ -8,7 +8,7 @@ depends: [PLX-Delivery]
 order: 27
 ---
 
-This page is the field record of the cloud side of [§ 8 PLX-Delivery](delivery.md): the facts that shaped the throwaway instances and that a tenant on the same provider would otherwise rediscover.
+This page is the field record of the cloud side of the throwaway CI instances: the facts that shaped them and that a tenant on the same provider would otherwise rediscover.
 It is a note: it states no requirement, and nothing here is a primitive.
 Numbers are measurements and age; git history dates each of them.
 No tenant's identifiers, bucket names or key ids appear here, since those are substance.
@@ -80,7 +80,7 @@ The user-data therefore masks the apt timers and services and kills whichever of
 The observations above were made before the user-data freed the apt lock; the late boots and the network-step reading may have other causes, so the trap stays.
 
 It is characterised, not pinpointed.
-The launch therefore treats a miss as expected ([§ 8 PLX-Delivery](delivery.md)): it waits a bounded time for the runner to register, keeps and stops the instance that missed, mails, and launches a replacement.
+The launch therefore treats a miss as expected: it waits a bounded time for the runner to register, keeps and stops the instance that missed, mails, and launches a replacement.
 
 **Reading a stalled disk.**
 The logs survive on the instance's disk, and a stopped instance costs only its disk.
@@ -118,5 +118,5 @@ Whether IAM can restrict the self-delete role to instances carrying a label is u
 ## Maintaining
 
 Kept current by whoever runs the hybrid strategy; a number that is re-measured replaces the old one, and git history keeps when.
-The page is linked from § 8.2 PLX, where rented machines are otherwise not covered, and from § 8 PLX-Delivery.
+The page is linked from § 8.2 PLX, where rented machines are otherwise not covered.
 It is promoted to nothing: if a second provider is ever run, its notes get a page of their own, and what both share moves into PLX-Delivery.

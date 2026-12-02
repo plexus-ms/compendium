@@ -292,7 +292,8 @@ A host with a `delivery` slot joins the tenant's overlay, since `deploy` reaches
 A runner host is created and destroyed with Terraform.
 `tooling` ships two modules: one renders the user-data for a machine of any kind, and one creates a runner host on Hetzner Cloud from a few variables, its name, its machine type and location, its slots by kind and whether it serves its caches on the overlay, behind a provider firewall that admits nothing inbound but SSH from the networks the tenant names.
 Under `byom` the tenant's operations repo holds a Terraform root in `ci/`, rendered by `repo-operations`, which calls that module once per entry of a map of hosts, and its task `ci-hosts` runs Terraform there with the provider's token and the bootstrap token resolved from `op://` pointers.
-A host is added to the map and applied to create it, and removed and applied to destroy it, and the root's state, which the tenant keeps somewhere durable, says which hosts exist.
+A host is added to the map and applied to create it, and removed and applied to destroy it, and the root's state says which hosts exist.
+The template renders a local backend for it once and never re-syncs it, and its header tells the tenant to keep the state somewhere durable.
 Before an apply removes or replaces a host, the operator runs `ci-runner-unregister` on it as root, which takes its runners off the forge, waiting for the jobs in flight or, with `--now`, stopping them.
 A runner host is replaced, never updated: a new Plexus version or a new slot configuration is a new machine, and the old one is destroyed.
 The playbook can be run again by hand on the host, and nothing schedules it; nothing starts or destroys a runner host by itself, and no playbook run from outside manages one.
@@ -379,7 +380,7 @@ A tenant repo pins both tools in its `mise.toml`, its job `deploy` names them at
 Each verb's source file and each workflow states in its header what it does step by step.
 The verbs are tested in `tooling`, the deploy verb against a fake `ssh` and a fake `docker`, and `tooling`'s `e2e` creates each template as a newborn with `plx new` and runs the newborn's own verbs ([PLX-Updates](updates.md)).
 A workflow is forge-specific and disposable, while a verb is portable and permanent, which is why logic never lives in the YAML.
-A runner host is the playbook of `plexus.ci` with its roles `actions_runners` and `turbo_cache`, and the Terraform modules beside them, `ci_runner_host_user_data` and `hcloud_ci_runner_host`; Hetzner Cloud is the one provider a module is written for.
+A runner host is the playbook of `plexus.ci` with its roles `actions_runners` and `turbo_cache`, and the Terraform modules beside them, `ci_runner_host_user_data` and `hcloud_ci_runner_host`; Hetzner Cloud is the one provider a runner-host module is written for.
 The upstream repos that are no template's consumer (`tooling` and `compendium`) mount `_check.yml` by hand: `tooling` with `test` on a push and `test`, then `e2e`, on a pull request, the compendium with `test` on a push.
 
 §§ 4 to 6 carry no requirements: what they describe is done by the tooling and the templates, and the requirements the deploy verb serves are PLX-App's.

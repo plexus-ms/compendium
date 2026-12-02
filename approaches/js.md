@@ -1,7 +1,7 @@
 ---
 title: PLX-JS – the JS/TS toolchain
 short_title: PLX-JS
-description: The one toolchain arrangement for JS/TS repos — pnpm workspace plus Turborepo behind the standard verbs, a task graph of data dependencies, node pinned in mise.toml and in the image's base, dev tools as devDependencies, Biome for format and lint, E2E suites as packages of their own, and PostgreSQL for tests from a pinned binary.
+description: The one toolchain arrangement for JS/TS repos — pnpm workspace plus Turborepo behind the standard verbs, a task graph of data dependencies, packages that export their source in an app repo, node pinned in mise.toml and in the image's base, dev tools as devDependencies, Biome for format and lint, E2E suites as packages of their own, and PostgreSQL for tests from a pinned binary.
 code: PLX-JS
 maturity: standard
 binds: repo
@@ -9,7 +9,7 @@ depends: [PLX-Repo]
 order: 16
 ---
 
-[PLX-Repo](../contracts/repo.md) names five verbs and says nothing about what runs behind them.
+[PLX-Repo](../contracts/repo.md) names six verbs and says nothing about what runs behind them.
 This module is the arrangement behind them for one stack, JS/TS, the first toolchain the standard has specified.
 A Python or Go repo takes the same repo contract with a toolchain module of its own, when one is written.
 
@@ -22,7 +22,7 @@ A Python or Go repo takes the same repo contract with a toolchain module of its 
 > - `PLX-JS/NoEngines`: A `package.json` MUST NOT carry `engines`.
 
 A JS/TS repo takes this approach by being generated from the template `repo-turbo`, and the template does the arrangement.
-An app repo is a pnpm workspace plus Turborepo, and each root verb delegates to one `turbo run` of the task of the same name, `check`, `test`, `build`, `e2e` or `dev` (§ 2).
+An app repo is a pnpm workspace plus Turborepo, and each root verb delegates to one `turbo run` of the task of the same name, `check`, `test`, `build`, `e2e`, `publish` or `dev` (§ 2); a package repo's `publish` is `changeset publish` ([§ 5 PLX-Delivery](delivery.md)).
 mise installs only node for the JS/TS toolchain, and the package manager arrives through node itself.
 A `postinstall` hook enables corepack, which installs the pnpm version pinned in the root `package.json` `packageManager` field, the single pnpm pin (Turborepo requires the field anyway).
 Node has two homes, one per place it runs.
@@ -60,12 +60,18 @@ The template ships it ([PLX-Updates](updates.md)), and staying current with the 
 
 ## § 2 Tasks and their hashes
 
+> - `PLX-JS/SourcePackages`: In an app repo, a workspace package MUST export its source and MUST NOT have a `build` script.
+
+The requirement binds whoever adds a package to an app repo; only apps build there.
 Each verb delegates to the Turbo task of its name, and `turbo.json` holds one rule for the edges between tasks, with one exception: a task depends on another when it needs that task's output, and a suite's `check` also follows the checks of what it imports (§ 3).
-`check`, `test` and `build` depend on `^build`, the builds of the workspace packages they import, since an internal package's `dist/` is a build product and never a commit; that is what makes every verb answerable from a fresh checkout.
+In an app repo a package's source is what the apps compile, so `check` and `test` depend on no build, and the shared cache that holds them holds no build output ([§ 8 PLX-Delivery](delivery.md)).
+In a package repo a package's `dist/` is a build product and never a commit, so `check` and `test` there depend on `^build`, the builds of the workspace packages they import; that is what makes every verb answerable from a fresh checkout.
+`build` depends on `^build` in both, which in an app repo finds no package to build.
 `e2e` depends on the build of the app it tests, which a suite reaches as a workspace dependency (§ 3).
+`publish` depends on the `build` of the same project and on nothing else, and is never cached; in an app repo it runs each app's `publish` script, which makes the app's image ([§ 4 PLX-Delivery](delivery.md)).
 No task depends on another to keep an order of gates: `test` does not depend on `check`, and `e2e` not on `test`.
 That order is the mise tasks' and the workflows' ([§ 3 PLX-Repo](../contracts/repo.md)), because a task's hash takes in the hashes of the tasks it depends on: `test` on `build` would put the app's platform into the hash of `test`, and a pass on one platform would no longer count on another.
-Each verb is its own `turbo run`, since a cache setting holds for a whole invocation, and `check` and `test` never share a run with `build` and `e2e`, which read and write another cache; the tasks run Turbo through the rendered script `turbow`, which names the cache a verb may use ([§ 8 PLX-Delivery](delivery.md)).
+Each verb is its own `turbo run`, since a cache setting holds for a whole invocation, and `check` and `test` never share a run with `build`, `e2e` and `publish`, which read and write another cache; the tasks run Turbo through the rendered script `turbow`, which names the cache a verb may use ([§ 8 PLX-Delivery](delivery.md)).
 
 A task's hash is what the caches key it by, so what enters it is chosen task by task.
 Test files are not inputs of `build`: the root `turbo.json` takes them out of its `inputs` by their names and directories, so a change to a test alone rebuilds nothing and deploys nothing.
@@ -75,7 +81,7 @@ An app's `build` carries the operating system and the architecture in its hash, 
 Package builds, `check` and `test` do not carry it, and a result of theirs counts on every platform.
 A variable that changes what is tested is declared in a task's `env`, so it enters the hash; `passThroughEnv` holds only variables that do not, such as `CI`, which no test may read to change what it tests.
 An app's own `turbo.json` extends the root's and restates what it changes; an `env` it writes starts with `$TURBO_EXTENDS$`, without which it would replace the root's list.
-The build ID of an app from `app-nextjs` is the hash of its `build` task, which Turbo hands the task as `TURBO_HASH`, so a build run outside `mise build` fails rather than produce an output no hash names.
+The build ID of an app from `app-nextjs` is the hash of its `build` task, which Turbo hands the task as `TURBO_HASH`, so a build run outside `mise build` fails rather than produce an output no hash names, and `publish` reads the hash from the output to name the image.
 
 
 ## § 3 E2E suites
@@ -95,7 +101,7 @@ The browser is installed by Playwright into its shared cache, by `pnpm exec play
 
 An app from `app-nextjs` builds into one directory that runs as it is: Next's standalone output with the static files and `public/` copied into place, and whatever the app's one-shot services such as `migrate` need ([§ 7 PLX-App](../contracts/app.md)).
 That directory is the `outputs` of the app's `build`, so a cache hit restores exactly it, and the image is a copy of it ([§ 4 PLX-Delivery](delivery.md)).
-A server started in the directory writes caches into it, so a suite starts a copy, and the image is made in a job of its own from a fresh restore.
+A server started in the directory writes caches into it, so a suite starts a copy, and `publish` makes the image, in the same job, from the directory as `build` left it.
 
 
 ## § 4 The database of tests

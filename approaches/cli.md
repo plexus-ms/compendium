@@ -19,7 +19,7 @@ This module is the `plx` family of command-line tools:
 `plx`, `plx-ci` and `plx-dev` are built on `@plexus-ms/lib`.
 `@plexus-ms/lib` renders and merges templates through `plx-template`, which depends on no Plexus package.
 
-A repo takes `plx` and `plx-ci` as one line each in its `mise.toml` tools table, written by the repo templates and moved with each version the repo takes, and its workflows call the pins; `plx-template` arrives as a dependency of `plx`, at the same version.
+A repo takes `plx` and `plx-ci` as one line each in its `mise.toml` tools table, written by the repo templates and moved with each version the repo takes, and its workflows call the pins, but for an app repo's job `deploy`, which installs both at the same version itself; `plx-template` arrives as a dependency of `plx`, at the same version.
 The page states the case for the tool and the rules that keep it a bag of verbs rather than a system; it is a candidate, so it states no requirements yet.
 
 
@@ -46,7 +46,7 @@ Where a marker lists templates, `new` of an app and `apply` run only when the ro
 Beside the checks of the requirements, `doctor` checks the markers as configuration (§ 13.4 PLX), as findings of no requirement that no deviation silences.
 The checks against the templates run only where the running `plx` is the version the root marker names, and are skipped with a line saying so otherwise; the headers of its source state each check and its scope.
 
-The ops verbs are mounted on the forge, in an app repo by the workflows its template renders in full, and in a package repo and an operations repo by the thin reusable workflows next to the tool in `tooling` ([§ 2 PLX-Delivery](delivery.md)); both call the `plx` the tenant repo pins, and the verbs are run by hand from a checkout otherwise.
+The ops verbs are mounted on the forge, in an app repo by the workflows its template renders in full, and in a package repo and an operations repo by the thin reusable workflows next to the tool in `tooling` ([§ 2 PLX-Delivery](delivery.md)); both call `plx` at the version the repo is on, and the verbs are run by hand from a checkout otherwise.
 The workflows carry no logic, only the mounts.
 
 `plx-ci` carries what a CI job needs beside the repo's verbs and the ops verbs, at the Plexus version from the same repo: `setup`, the one step that prepares a job ([§ 8 PLX-Delivery](delivery.md)), and `image`, the `publish` script that makes an app's image ([§ 4 PLX-Delivery](delivery.md)).

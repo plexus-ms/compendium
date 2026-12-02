@@ -35,7 +35,7 @@ The page states the case for the tool and the rules that keep it a bag of verbs 
 - `requirements`, the standard's requirements check (§ 1.8 PLX);
 - `changeset`, the changeset a dependency bump owes ([§ 5 PLX-Delivery](delivery.md));
 - `umbrella up` and `umbrella down`, one pnpm workspace over several clones for developing a package in the app of another repo ([§ 5 PLX-Delivery](delivery.md));
-- `deploy-targets` and `deploy`, the ops verbs ([§ 6 PLX-Delivery](delivery.md)).
+- `deploy-targets` and `deploy`, the ops verbs ([§ 6 PLX-Delivery](delivery.md)): `deploy` takes one app to one host (`plx deploy <target> <app> --image <ref>`), or every app of a checkout that has a record in an environment of the inventory (`plx deploy --inventory <path>`), the environment following from the forge's event and branch in a job and given by hand with `--environment <name>`.
 
 `new` tells a repo from an app by where the directory lies: inside a repo whose root holds a marker, it creates an app with the root marker's answers, and anywhere else a repo.
 A repo is created from its repo template with `updates` beside it, as in `plx new <dir> repo-turbo updates` or `plx new <dir> repo-operations updates` ([PLX-Updates](updates.md)).

@@ -72,5 +72,6 @@ A guest of another tenant on the same hypervisor is an arrangement between tenan
 ## Maintaining
 
 The collection is `plexus.infrastructure` in `plexus-ms/tooling`, pinned and checked like the others ([Maintaining, PLX-Platform](platform.md)).
+Beside it `tooling` ships the Terraform module that creates a runner host on Hetzner Cloud ([§ 8 PLX-Delivery](delivery.md)).
 The roles stay the single encoding of the hosts: no image, no template, no hand step before the first run.
 Field notes on Proxmox on Debian live in the compendium's miscellaneous section; what applies generally moves into the roles, what is one host's history stays in that tenant's repo.

@@ -618,7 +618,7 @@ A Debian machine an operator can reach over SSH, with a stable name, outbound in
 
 Not covered.
 A tenant on a provider's cloud has nothing to do below the host contract; which providers, which machine shapes, and how the operations repo records a rented app host is still to be written.
-What exists is the operations repo's Terraform root `ci/`, which creates runner hosts on one provider through modules of `tooling` ([§ 8 PLX-Delivery](../approaches/delivery.md)), and the maintainers' field record of another, the [Exoscale field notes](../approaches/exoscale.md).
+What exists is the operations repo's Terraform root `ci/`, which creates runner hosts on one provider through modules of `tooling` ([§ 8 PLX-Delivery](../approaches/delivery.md)).
 
 ### § 8.3 Virtualisation
 

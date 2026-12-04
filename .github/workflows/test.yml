@@ -1,9 +1,9 @@
 name: test
 
-# Mounts the test verb on every push (§ 2 PLX-Delivery): `mise test`, which
-# runs `check` first, the requirements check over the map and every module and
-# `plx doctor`, the same `mise test` the pre-push hook runs, through the
-# shared `check` mount with the verb as its task. Every push includes the update bot's branches, whose
+# Mounts the test verb on every push (§ 2 PLX-Delivery), in full as a template
+# would: one job whose `mise run test` runs `check` first, the requirements
+# check over the map and every module and `plx doctor`, the same `mise test`
+# the pre-push hook runs. Every push includes the update bot's branches, whose
 # pull requests merge unattended only once a check is green.
 
 on:
@@ -18,6 +18,8 @@ concurrency:
 
 jobs:
   test:
-    uses: plexus-ms/tooling/.github/workflows/_check.yml@0.136.0
-    with:
-      tasks: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - run: mise run test

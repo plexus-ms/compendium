@@ -315,14 +315,15 @@ A repo names its cache host in the answer `turbo_cache_host`, which `repo-turbo`
 The answer serves development machines, agent sessions and jobs on the forge's runners, and a slot's environment, which names its own host's servers on loopback, overrides it; the tokens come from the environment, as `PLX_TURBO_SHARED_TOKEN` and `PLX_TURBO_TRUSTED_TOKEN`.
 A job on the forge's runners of a repo that names a cache host joins the tenant's overlay as an ephemeral peer to reach it, where the overlay is `netbird`, and `plx-ci setup` hands it both fixed tokens; any other machine off the overlay runs without a remote cache.
 
-The mise tasks call Turbo through `turbow`, a script `repo-turbo` renders into the repo, which picks the server by the verb and by whether it runs in a job of the forge: in a job `build`, `e2e` and `publish` use the trusted server, and every other run the shared one.
-Where it reaches no server the verb runs without a remote cache and says so; its header states every case, the one that fails the verb among them, and a green job shows that the tasks passed, not that a cache was reached.
+The mise tasks call Turbo through `turbow`, a script `repo-turbo` renders into the repo, which picks the server by the verb and by whether it runs in a job of the forge: in a job `build`, `e2e` and `publish` use the trusted server, or the job's local cache where none answers, and every other run the shared one.
+Where it reaches no server the verb runs without a remote cache and says so, but in a job a trusted server named without its token fails the verbs that would use it, since running on would hide a runner set up wrong; its header states every case, and a green job shows that the tasks passed, not that a cache was reached.
 
-Nothing restored from the shared bucket may enter a build that ships.
+Nothing restored from the shared bucket may enter a build that ships, and in a job no build is restored from it at all.
 In an app repo that holds by construction: `check` and `test` have no outputs and depend on no build ([§ 2 PLX-JS](js.md)), so the shared cache puts verdicts into a checkout and no files, and no cleaning step and no second job guard it.
-In a package repo `check` and `test` depend on the builds of the packages they import, so there a job of the forge never restores a build's outputs from the shared cache, whichever verb pulls the build in, while `check` and `test` still replay their own verdicts from it.
+In a package repo `check` and `test` read the builds of the packages they import, so in a job they first run every task `build` their task graph holds, in a Turbo run of their own against the trusted server and the job's local cache, or that cache alone where no trusted server answers, and then run against the shared server, which Turbo asks for no build it finds in the local cache.
+The guarantee holds for the tasks named `build`: a `check` or `test` that reads the outputs of a task by another name is outside it.
 A pass of `check` or `test` on a development machine therefore counts in CI, and its `build` and `e2e` never do.
-CI is the boundary of the trusted bucket, and the jobs of a pull request are inside it: a pull request's `e2e` reads and writes the trusted bucket as a push to an environment branch does, under the hashes of the content it builds.
+CI is the boundary of the trusted bucket, and the jobs of a pull request are inside it: a pull request's `e2e`, and in a package repo the builds its `check` and `test` read, read and write the trusted bucket as a push to an environment branch does, under the hashes of the content they build.
 `TURBO_TEAM` is the repo's `<owner>-<repo>` on every machine, so that CI and a development machine find each other's entries; it keeps a tenant's repos apart inside a bucket and is no access control.
 Cache artifacts are not signed: who can write a bucket decides what it holds.
 
@@ -364,7 +365,7 @@ On GitHub Free, organisation secrets and variables reach public repositories onl
 - Under `netbird`: a setup key whose policy allows the app hosts' SSH and the cache host's ports, and the policy that admits only CI's ephemeral peers to the cache host's trusted port.
 
 **The sweep** is the workflow `housekeeping` of an operations repo that answers `housekeeping`, which sweeps daily the throwaway instances that the pipelines of an earlier version launched.
-It is the one workflow a template renders that calls a reusable workflow of `plexus-ms`, `_housekeeping.yml` of `tooling` at the version the repo is on, and that is the one reusable workflow `tooling` ships; both leave with the question once no tenant has such instances.
+It is the one workflow a template renders that calls a reusable workflow of `plexus-ms`, `_housekeeping.yml` of `tooling` at the version the repo is on, and both leave with the question once no tenant has such instances.
 
 Two trade-offs are named rather than implied.
 A runner host persists between jobs, against "primitives should rarely remember anything": what it keeps is the tool caches and the pnpm store of its `repo` slots and the BuildKit service's layer cache, and it is replaced, never repaired.

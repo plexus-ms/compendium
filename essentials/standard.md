@@ -203,7 +203,7 @@ Two rules keep the line where it is.
 Tooling and libraries meet only through contracts (§ 1.3), never through a shared version number: nothing that carries the Plexus version is a dependency of an app.
 And a repo of its own is warranted only by releases of its own or by a technical necessity; everything else joins `tooling` or `libraries`.
 
-`tooling` carries everything of the first kind: the four `plexus.*` Ansible collections and the Terraform modules, the shared update-bot preset, the templates, and the packages `@plexus-ms/cli`, `@plexus-ms/cli-ci`, `@plexus-ms/cli-template` and `@plexus-ms/lib`.
+`tooling` carries everything of the first kind: the four `plexus.*` Ansible collections and the Terraform modules, one reusable workflow, the sweep's ([§ 8 PLX-Delivery](../approaches/delivery.md)), the shared update-bot preset, the templates, and the packages `@plexus-ms/cli`, `@plexus-ms/cli-ci`, `@plexus-ms/cli-template` and `@plexus-ms/lib`.
 The templates ship inside `@plexus-ms/cli`, so that the `plx` a repo pins brings the templates of the version it is on.
 Each collection's `galaxy.yml` version mirrors the tag exactly, and the packages are published to npm at the Plexus version, so that the tools a repo runs and the version it is on are one number.
 The tool that cuts a version, `plx-dev`, lives there too and is never published: the maintainers run it from their `tooling` checkout, so it is always the code at `main` and never a release behind the one it cuts.
@@ -215,7 +215,7 @@ While the Plexus version is `0.x` it promises nothing, and any version can chang
 
 **Cutting a version.**
 The maintainers cut a version when the methodology has moved, with `plx-dev ship` run from their `tooling` checkout over their workspace (`mise ship` there).
-It writes the bookkeeping: every pin that names the Plexus version ([§ 1 PLX-Updates](../approaches/updates.md)), and the version and timestamp in this document's frontmatter (a draft carries `v0` until its first version).
+It writes the bookkeeping: every pin that names the Plexus version, among which is no workflow ref ([§ 1 PLX-Updates](../approaches/updates.md)), and the version and timestamp in this document's frontmatter (a draft carries `v0` until its first version).
 Then it tags and releases the two versioned repos: `tooling` first, whose release publishes its packages, then the compendium once the registry has those packages, since it pins `plx`.
 Every release lists the subjects of the commits since the previous version, so a tenant reads there what a version concerns.
 The step of the number is the maintainers' to choose, and it says how urgently a repo takes the version (§ 13.3).

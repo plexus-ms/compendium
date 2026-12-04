@@ -45,7 +45,7 @@ Hand-run, `publish` publishes what the checkout holds, and `deploy` deploys the 
 
 This section binds every repo that mounts a verb on the forge; its template renders every workflow it carries in full, with the one exception of § 8.
 A workflow is a mount, named after the occasion that runs the verbs, and a step of it is one command: logic lives in `plx-ci` and `plx`, never in workflow YAML.
-No `run:` line holds an expression of the forge or logic of the shell: an input reaches a tool through the step's `env:`, and beyond a plain command a line holds at most a quoted variable of that `env:`, as the argument of a third-party tool that cannot read it from the environment.
+No `run:` line holds an expression of the forge or logic of the shell: an input reaches a tool through the step's `env:`, and beyond a plain command a line holds at most a quoted variable of that `env:`, as the argument of a third-party tool that cannot read it from the environment, or is the step that leaves the overlay, `sudo netbird down || true`, which must not fail a job that has done its work.
 
 The job `repo` runs the repo verbs in one checkout, in the order of the gates, as far as its workflow goes, with the `plx` and `plx-ci` the repo's `mise.toml` pins, on a `repo` slot (§ 8).
 The job `deploy` runs nothing of the repo's code, on a `delivery` slot: it installs `plx` and `plx-ci` at the version the template wrote into the workflow and runs `plx deploy` (§ 6).
@@ -156,7 +156,7 @@ How a release runs:
 - **Two phases.** Changesets accumulate on `main`; `changesets/action` opens a "version packages" pull request that bumps versions and writes changelogs; merging it publishes.
   The only manual step is recording a changeset with each publishable change; versioning and publishing run in CI, never locally.
   `on_pr` runs `test` plus a `changeset status` guard that fails when a publishable change ships without a changeset; an empty changeset records a no-release change.
-  The "version packages" branch is exempt from the guard: `changeset version` builds it by consuming the changeset files it releases.
+  The "version packages" branch is exempt from the guard: `changeset version` builds it by consuming the changeset files it releases, and it is pushed with the workflow's own token, which starts no workflow, so its pull request runs no checks.
   Changesets formats nothing it writes (`"format": false` in `.changeset/config.json`), since Biome formats no Markdown there and changesets would start it in a way pnpm cannot run.
 - **The bot's changesets.** The update bot writes no changesets, so its branches are exempt from the guard, which counts any file changed under a package's directory and so would trip on a devDependency bump that owes no release.
   They get their changeset from `plx changeset --commit`, which the job `changeset` of `on_pr` runs on the bot's branches; it commits the file under an author the bot ignores ([§ 2 PLX-Updates](updates.md)) and pushes it with the token of the tenant's GitHub App, so that the new head runs the repo's checks.
@@ -323,7 +323,7 @@ In an app repo that holds by construction: `check` and `test` have no outputs an
 In a package repo `check` and `test` read the builds of the packages they import, so in a job they first run every task `build` their task graph holds, in a Turbo run of their own against the trusted server and the job's local cache, or that cache alone where no trusted server answers, and then run against the shared server, which Turbo asks for no build it finds in the local cache.
 The guarantee holds for the tasks named `build`: a `check` or `test` that reads the outputs of a task by another name is outside it.
 A pass of `check` or `test` on a development machine therefore counts in CI, and its `build` and `e2e` never do.
-CI is the boundary of the trusted bucket, and the jobs of a pull request are inside it: a pull request's `e2e`, and in a package repo the builds its `check` and `test` read, read and write the trusted bucket as a push to an environment branch does, under the hashes of the content they build.
+CI is the boundary of the trusted bucket, and the jobs of a pull request are inside it: a pull request's `build` and `e2e`, and in a package repo the builds its `check` and `test` read, read and write the trusted bucket as a push to an environment branch does, under the hashes of the content they build.
 `TURBO_TEAM` is the repo's `<owner>-<repo>` on every machine, so that CI and a development machine find each other's entries; it keeps a tenant's repos apart inside a bucket and is no access control.
 Cache artifacts are not signed: who can write a bucket decides what it holds.
 
@@ -352,7 +352,7 @@ The Connect server's token reads every secret of the CI vault, so on a host that
 
 The GitHub App is the tenant's one App and the tenant's own, installed on every repo that mounts a verb.
 It holds `Contents: write`, `Pull requests: write` and `Workflows: write`, for the pull request by which a repo takes a version and the changeset a bump owes, which covers the read of the operations repo; for the runners, `Self-hosted runners: write` on the organisation, or `Administration: write` on the one repository they register at.
-`plx-ci setup` mints the token of the jobs that need one, for the one repo and the permissions they need, but whoever holds the App's key can use its permissions on every repo it is installed on; narrowing that takes a second App.
+`plx-ci setup` mints the token of the jobs that need one, an app repo's `deploy` to read the operations repo and `changeset` and `update` to push to their own, for that one repo and the permissions they need, but whoever holds the App's key can use its permissions on every repo it is installed on; narrowing that takes a second App.
 The two jobs that only push, `update` and `changeset`, take the App's client ID and key from the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY` where the repo or its organisation holds both (`PLX-Delivery/CIVault`), and from the vault otherwise; a job that has neither fails in one line that names both.
 On GitHub Free, organisation secrets and variables reach public repositories only.
 

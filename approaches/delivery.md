@@ -43,17 +43,16 @@ Hand-run, `publish` publishes what the checkout holds, and `deploy` deploys the 
 > - `PLX-Delivery/GeneratedWorkflows`: A tenant repo SHOULD carry only the workflows its templates generate.
 > - `PLX-Delivery/NoWorkflowLogic`: A tenant repo MUST NOT carry logic in workflow YAML.
 
-This section binds every repo that mounts a verb on the forge.
-A workflow is a mount, named after the occasion that runs the verbs, and a step of it is one command: logic lives in `plx-ci` and `plx`, never in workflow YAML, and an input reaches a tool through the step's environment, never as an expression in its command.
-Every workflow of every repo is rendered in full by its template, and none calls a reusable workflow or an action of `plexus-ms` but the sweep of § 8.
+This section binds every repo that mounts a verb on the forge; its template renders every workflow it carries in full, with the one exception of § 8.
+A workflow is a mount, named after the occasion that runs the verbs, and a step of it is one command: logic lives in `plx-ci` and `plx`, never in workflow YAML.
+No `run:` line holds an expression of the forge or logic of the shell: an input reaches a tool through the step's `env:`, and beyond a plain command a line holds at most a quoted variable of that `env:`, as the argument of a third-party tool that cannot read it from the environment.
 
-Two jobs recur.
-The job `repo` runs the repo verbs in one checkout, with these steps: the checkout, mise, `plx-ci setup repo`, then `mise run test`, `mise run build`, `mise run e2e` and `mise run publish`, as far as its workflow and its kind of repo go, with the `plx` and `plx-ci` the repo's `mise.toml` pins.
-The job `deploy` reads nothing of the repo's mise configuration and runs nothing of its code: it installs node, `plx` and `plx-ci` at the versions the template wrote into the workflow, the Plexus version among them, then runs `plx-ci setup deploy` and `plx deploy`.
+The job `repo` runs the repo verbs in one checkout, in the order of the gates, as far as its workflow goes, with the `plx` and `plx-ci` the repo's `mise.toml` pins, on a `repo` slot (§ 8).
+The job `deploy` runs nothing of the repo's code, on a `delivery` slot: it installs `plx` and `plx-ci` at the version the template wrote into the workflow and runs `plx deploy` (§ 6).
 It is never cancelled, since a deploy cut off between migrate and up would strand the host; it is queued, at most one running and the newest waiting, per branch in an app repo and for production in an operations repo.
 
 `plx-ci setup` is the one step that prepares a job, of one of four kinds: `repo`, told with `--publishes` what the repo's `publish` puts into a registry (`images`, `npm`, `github` or `nothing`), `deploy`, `changeset` and `update`.
-It does the logins to the forge's registries, finds the caches, joins the overlay on a forge runner, mints the token of the tenant's GitHub App for a job that pushes, and hands a later step the secrets it needs (§ 8); its header in `tooling` states its steps.
+It does the logins to the forge's registries, finds the caches, joins the overlay on a forge runner, mints the token of the tenant's GitHub App for the jobs that need one, for the one repo and the permissions they need, and hands a later step the secrets it needs (§ 8); its header in `tooling` states its steps.
 Actions of third parties appear where a step needs one, the checkout, mise, the upload of a failed suite's results and a package repo's `changesets/action`, each pinned by the template to a commit.
 
 **An app repo** carries three workflows, which `repo-turbo` renders.
@@ -65,25 +64,18 @@ Actions of third parties appear where a step needs one, the checkout, mise, the 
 | `on_push` | a push to `main` or `develop`, or a run by hand | `test`, `build`, `e2e`, `publish` | the job `deploy` |
 
 Where a suite fails, the job keeps the suites' `test-results/` as an artifact of the run for five days, readable by whoever can read the repository.
-Turbo decides inside the one job what runs and what is replayed, and `publish` decides for each app whether its image is built (§ 4).
 
 `on_commit` runs `test` on a branch before a pull request exists, so that a failing check or test is known early and nothing is built for work in progress; where the developer's machine writes the shared cache, a push whose hook ran the same `test` costs the job a replay (§ 8).
-`on_pr` adds the build and the suites, and publishes nothing.
-Neither starts a run for a change to nothing but Markdown, and the next run that does start loses nothing, since the hashes see past it.
-`on_push` has no paths filter: the forge counts a branch created at a commit the repo already knows as a push of no files, and a filtered workflow would start nothing for it.
+`on_commit` and `on_pr` start no run for a change to nothing but Markdown, and the next run that does start loses nothing, since the hashes see past it.
 A newer push to the same ref cancels a running job `repo`, `publish` included, in all three workflows, since nobody waits for the older commit's verdict.
 
-**A package repo**, `repo-turbo` with `publishes_packages`, carries two workflows.
-`on_pr` runs the job `repo` through `test`, beside the changeset guard, and, where `updates` is listed beside `repo-turbo`, the job `changeset` on the update bot's branches, which commits the changeset a bump owes (§ 5).
-`on_push`, on a push to `main`, runs the job `repo` through `build`, then `changesets/action` with `mise run publish` as its publish script; started by hand with a dist-tag, it publishes snapshot versions instead (§ 5).
-A run of it waits for the one before it and is never cancelled, so that two publishes never overlap.
-The repo's `main` admits nothing but pull requests, so it has no `on_commit`, and its "version packages" branch is pushed with the workflow token, which starts no workflow of its own.
+**A package repo**, `repo-turbo` with `publishes_packages`, carries `on_pr` and `on_push`, and no `on_commit`, since its `main` admits nothing but pull requests.
+`on_pr` runs the job `repo` through `test`, and the jobs of § 5 beside it.
+`on_push`, on a push to `main`, runs the job `repo` through `build`, then the publish step of § 5; a run waits for the one before it and is never cancelled, so that two publishes never overlap.
 
-**An operations repo**, `repo-operations`, carries `on_commit`, `on_pr` and `deploy`.
-`on_commit`, on its `main`, which takes an operator's direct pushes, and `on_pr` run the job `repo` through `test`.
-`deploy`, on a push to `main` that touches `apps/` or started by hand, is the job `deploy` alone, which runs `plx deploy --environment production` in the repo's own checkout and so deploys every app under `apps/` (§ 6); started by hand, it can be run dry.
+**An operations repo**, `repo-operations`, carries `on_commit`, on its `main`, which takes an operator's direct pushes, and `on_pr`, each the job `repo` through `test`, and `deploy`, the job `deploy` alone (§ 6).
 
-**Every repo** that lists `updates` beside its repo template carries `plx-update`, one job: the checkout, mise, `plx-ci setup update`, the checkout again with the App's token, and `plx update` ([§ 3 PLX-Updates](updates.md)).
+**Every repo** that lists `updates` beside its repo template carries `plx-update`, one job that takes a version with `plx update` ([§ 3 PLX-Updates](updates.md)).
 
 GitHub Actions *is* a control plane, but one someone else operates, with git as input; that is the allowed shape.
 A runner host of the tenant's own (§ 8) is none either: the forge holds the runs and schedules the jobs, and the host executes the job it is handed and keeps no record of it.
@@ -126,7 +118,7 @@ Promotion is the whole repo: `develop → main` asserts *everything on `develop`
 Selective promotion would put on prod a repo state that never existed on staging, destroying the one guarantee environment branches exist to give.
 
 Two boundaries of the model.
-The operations repo has no release cycle: its ops side is not an app, and applying it is a playbook run by an operator, never by CI ([§ 1 PLX-Platform](platform.md)); the third-party apps it holds *are* apps, which its `deploy` deploys from `main` (§ 6).
+The operations repo has no release cycle: its ops side is not an app, and applying it is a playbook run by an operator, never by CI ([§ 1 PLX-Platform](platform.md)); the third-party apps it holds *are* apps, which its `deploy` deploys on a push to `main` or when started by hand (§ 6).
 And the escape valve is a repo split, not a process patch: two products in one tenant that *persistently* need independent release cadences go to two repos, inside the same org and on the same contract, and promotion never becomes partial.
 
 
@@ -157,7 +149,7 @@ This section binds package repos.
 Packages are published into a registry keyed by semver, and that different physics wants a different branch model from the apps'.
 A package repo is trunk-based on a single `main`, versioned and published by **changesets**, which accumulates changeset files on one branch and bumps them in one pull request there; a second long-lived branch would force reconciling version numbers on every release.
 Changeset files have random names and the bump is one central step, so simultaneous feature branches never conflict and never double-publish.
-The repo's `publish` task is `changeset publish`, which builds nothing, so the job `repo` on the trunk runs `build` before the step that publishes (§ 2).
+The repo's `publish` task is `changeset publish`, which builds nothing, so the job `repo` of `on_push` runs `build` before `changesets/action`, whose publish script is `mise run publish` (§ 2).
 
 How a release runs:
 
@@ -238,11 +230,10 @@ A *first* deploy has no previous compose file: if the app service does not turn 
 The verb has a fence, and crossing it takes a deliberate, documented decision: no persistent state, no daemon, no UI, no reconciliation loop, no provisioning of platform resources at deploy time.
 Anything outside it is an existing tool's job or an architecture change; whatever answers zero downtime, it stays a verb, not a reconciler.
 
-The verb has two forms, one app and a whole repo, and the pipelines run the second.
 An app repo's job `deploy` runs `plx deploy --inventory <path>` in a checkout of the commit: it takes the environment from the forge's event and branch, and deploys every app under `apps/` that has a record in that environment, each as the image `PLX-App/ImageName` names for the commit.
-The operations repo's job `deploy` runs `plx deploy --environment production` in its own checkout, from `main`: it deploys every third-party app under `apps/` that has a record in its own inventory, each with the image its committed compose file pins.
-Either deploys the apps all at once; each app's narration is printed as one block, and the run ends with one line per app, `✓` or `✗`, and fails if any app failed; one app's failure stops no other's deploy, and an app without a record is named in one line and deployed nowhere.
-An app whose record sits in an inventory file without a `plexus_deploy_target` fails the run, which names the app and the file, since a silent omission would report a deploy that never ran.
+The operations repo's job `deploy` runs `plx deploy --environment production` in its own checkout, on a push to `main` that touches `apps/` or started by hand, where it can be run dry: it deploys every third-party app under `apps/` that has a record in its own inventory, each with the image its committed compose file pins.
+Either deploys the apps all at once; each app's narration is printed as one block, and the run ends with one line per app, `✓` or `✗`, and fails if any app failed.
+One app's failure stops no other's deploy; an app without a record is named in one line and deployed nowhere, and one whose record sits in an inventory file without a `plexus_deploy_target` fails the run, since a silent omission would report a deploy that never ran.
 Hand-run, it is `plx deploy deploy@host app --image <ref>` from any checkout that has the compose file, `plx deploy --environment <name> --inventory <path>` for every app of an app repo's checkout, or `plx deploy --environment <name>` in the operations repo.
 `plx -n deploy …` prints every ssh line it would run, which is what makes a forge-less deploy possible, with or without the tool.
 The deploy host is substance: the inventory record's `plexus_deploy_target` ([PLX-Environment](../contracts/environment.md)).
@@ -352,7 +343,7 @@ What a job reads lives in the vault `<owner>-ci`, and `plx-ci setup` reads it th
 | `turbo-cache` | `shared-token`, `trusted-token` | a job on the forge's runners of a repo that names a cache host |
 
 What a runner host reads when it is set up lives in a vault of its own, `<owner>-ci-host`, and reaches no job: the key of the tenant's GitHub App, the buckets' keys, the overlay's setup key, the Connect server's credentials, and the cache host's fixed tokens.
-Whether a repo's workflows hand their jobs the service account token of `<owner>-ci` is the answer `ci_service_account`; with no, they do not mention it, for a repo whose jobs all read the vault through a Connect server.
+Whether an app repo's workflows hand their jobs the service account token of `<owner>-ci` is the answer `ci_service_account`; with no, they do not mention it, for a repo whose jobs all read the vault through a Connect server; a package repo's and an operations repo's hand it to their jobs `changeset`, `update` and `deploy`, and to no job `repo`.
 1Password limits the reads of a service account per hour and per day, which a day of CI can exhaust on 1Password's smaller tiers.
 A runner host runs a **Connect server** of its own where the tenant asks for one (`actions_runners_connect`), an encrypted copy of the CI vault on loopback whose address and token every slot carries, so that its jobs' reads leave that budget alone; without one, its jobs read the vault with the service account.
 Whether one set of Connect credentials serves several hosts at once is untried.
@@ -360,10 +351,9 @@ The Connect server's token reads every secret of the CI vault, so on a host that
 
 The GitHub App is the tenant's one App and the tenant's own, installed on every repo that mounts a verb.
 It holds `Contents: write`, `Pull requests: write` and `Workflows: write`, for the pull request by which a repo takes a version and the changeset a bump owes, which covers the read of the operations repo; for the runners, `Self-hosted runners: write` on the organisation, or `Administration: write` on the one repository they register at.
-`plx-ci setup` mints each job a token for the one repo and the permissions it needs, but whoever holds the App's key can use its permissions on every repo it is installed on; narrowing that takes a second App.
+`plx-ci setup` mints the token of the jobs that need one, for the one repo and the permissions they need, but whoever holds the App's key can use its permissions on every repo it is installed on; narrowing that takes a second App.
 The two jobs that only push, `update` and `changeset`, take the App's client ID and key from the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY` where the repo or its organisation holds both (`PLX-Delivery/CIVault`), and from the vault otherwise; a job that has neither fails in one line that names both.
 On GitHub Free, organisation secrets and variables reach public repositories only.
-The operations repo's job `deploy` mints no token, since its own checkout holds the inventory.
 
 **What a tenant sets up** once, by hand:
 
@@ -373,8 +363,7 @@ The operations repo's job `deploy` mints no token, since its own checkout holds 
 - Under `byom`: the vault `<owner>-ci-host` with its items and a service account that reads it alone, the hosts in the map of the operations repo's `ci/` with the provider's token its pointer names and a durable place for its state, and, where a host runs one, a Connect server in 1Password with access to the CI vault alone.
 - Under `netbird`: a setup key whose policy allows the app hosts' SSH and the cache host's ports, and the policy that admits only CI's ephemeral peers to the cache host's trusted port.
 
-**The sweep.**
-An operations repo that answers `housekeeping` carries a workflow `housekeeping`, which sweeps daily the throwaway instances that the pipelines of an earlier version launched.
+**The sweep** is the workflow `housekeeping` of an operations repo that answers `housekeeping`, which sweeps daily the throwaway instances that the pipelines of an earlier version launched.
 It is the one workflow a template renders that calls a reusable workflow of `plexus-ms`, `_housekeeping.yml` of `tooling` at the version the repo is on, and that is the one reusable workflow `tooling` ships; both leave with the question once no tenant has such instances.
 
 Two trade-offs are named rather than implied.

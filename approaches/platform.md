@@ -90,7 +90,7 @@ The record is the platform's whole knowledge of a deployment, and the app name i
 The inventory record, the compose project, and the host directory all key on it, which is why it is unique per tenant rather than per repo.
 An environment adds a second record for the same app, with its own host, port, values and secret pointers, on the same VM or another.
 The slug rule leaves production's names unsuffixed, so a tenant without a staging environment has no environment in any name.
-The record is also what the deployer reads: which host an app's environment lives on is this record's `plexus_deploy_target`, read by the deploy verb and by `plx deploy-targets` ([§ 6 PLX-Delivery](delivery.md)).
+The record is also what the deployer reads: which host an app's environment lives on is this record's `plexus_deploy_target`, read by the deploy verb ([§ 6 PLX-Delivery](delivery.md)).
 The record is the object of [PLX-Environment](../contracts/environment.md), the contract between the deployer and the platform.
 From the record the platform playbook lays out the deployment's directory on the host, `<deploy root>/<slug>` (e.g. `/opt/stacks/website`, `/opt/stacks/website-staging`), and writes `.env` there.
 It logs the deploy user in to the registry, and pulls and starts the app once the deploy verb has placed its `compose.yaml`; a fresh host stays provisioned-but-empty until the first deploy ([§ 6 PLX-Delivery](delivery.md)).
@@ -103,7 +103,7 @@ Because the app's compose file lists `.env` under `env_file`, the setting and th
 Three files sit in the app directory, and each has exactly one writer: this playbook owns `.env`, the secrets role owns `.env.secret` ([PLX-Secrets](secrets.md)), and the deploy verb owns `compose.yaml`, rendered from the source repo.
 Pass `plexus_up=false` to write the directories without re-creating containers.
 A VM's record may also carry `plexus_deploy_target`, where the deploy verb reaches it.
-The deploy verb and `deploy-targets` read it, per app and environment, so that each deployment goes to the VM that runs it; a deployment whose record names no target is not deployed.
+The deploy verb reads it, per app and environment, so that each deployment goes to the VM that runs it; a deployment whose record names no target is not deployed.
 
 
 ## Maintaining

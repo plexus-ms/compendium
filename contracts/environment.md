@@ -27,7 +27,7 @@ It carries the non-secret values the deployment is given, and the secrets as `op
 It lives in the inventory file of the VM that runs the deployment, and that file names where a deploy reaches the VM, `plexus_deploy_target`, as `ssh://<deploy user>@<address>[:<port>]`.
 The reader binds a record to the target of its own file and resolves no inheritance of Ansible's.
 A record in a group's file whose target is in the host's file is a record without a target, and the deployer deploys nothing for it.
-The operations repo's own deploy refuses such a record of an app it holds itself, instead of leaving the app out ([§ 6 PLX-Delivery](../approaches/delivery.md)).
+A deploy of a whole repo counts such a record of an app it holds as a failure, instead of leaving the app out ([§ 6 PLX-Delivery](../approaches/delivery.md)).
 
 One app has at most one record per environment, and as many records as it has environments.
 The environment names are those the pipeline asks for, `production` and `staging` today; a further name, such as a preview, is a further record.
@@ -45,14 +45,14 @@ The platform's operator owes a record for every deployment the tenant runs, kept
 The platform playbook renders exactly what the record says, nothing more, and re-creates the containers whose environment changed.
 
 The deployer owes to read the record and nothing else for its target.
-`plx deploy-targets --environment <name>`, on a checkout of the tenant's operations repo, prints each app's target in that environment, and `plx deploy` with `--inventory` reads the same records itself; [PLX-Tenancy](tenancy.md) fixes that repo as the one operations repo of the organisation.
+`plx deploy --environment <name>` reads the records of the tenant's operations repo, from the checkout `--inventory` names in an app repo and from its own in the operations repo; [PLX-Tenancy](tenancy.md) fixes that repo as the one operations repo of the organisation.
 An app without a record there has no deployment there, and the deployer deploys nothing for it rather than inventing a target.
 The deployer never writes to the record, never holds a copy of it, and never carries a target of its own once it reads the record.
 
 
 ## Maintaining
 
-`plexus.platform.apps`, `plexus.platform.secrets` and `plexus.platform.ingress` provide the platform's side and `plx deploy-targets` and `plx deploy --environment` the deployer's; all ship from `plexus-ms/tooling` at the Plexus version.
+`plexus.platform.apps`, `plexus.platform.secrets` and `plexus.platform.ingress` provide the platform's side and `plx deploy --environment` the deployer's; all ship from `plexus-ms/tooling` at the Plexus version.
 The record's shape is the one § 3 PLX-Platform requires; this page owns the seam and names the sides, and a guarantee one side relies on from the other moves here when it is argued.
 A vault's own environment store is no home for the record: it would be a second database of intent beside the inventory and fail the degradation test.
 Promotion to standard, with the requirements of §§ 1 and 2 as blockquotes, waits for the second tenant, which is also the trigger of the deferral on branch and environment names in § 6.1 PLX.

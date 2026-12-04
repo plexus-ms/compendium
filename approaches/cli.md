@@ -53,7 +53,8 @@ The workflows carry no logic, only the mounts.
 Each is one line of a workflow or a script and runnable by hand with the same keys in the environment.
 It is a package of its own so that the CI of one tenant can change without moving every tenant's `plx`.
 
-A verb takes from its environment what a workflow hands it there ([§ 2 PLX-Delivery](delivery.md)): `update` the version to take from `PLX_UPDATE_TO`, and every verb `-n` from `PLX_DRY_RUN` and `update` its `--now` from `PLX_UPDATE_NOW`, each read by its value, `true` or `1` for yes, unset, empty, `false` or `0` for no, and any other value a usage error.
+`PLX_DRY_RUN`, the `-n` of every verb, and `PLX_UPDATE_NOW`, the `--now` of `update`, are read by their value: `true` or `1` for yes, unset, empty, `false` or `0` for no, and any other value a usage error.
+`update` takes the version from `PLX_UPDATE_TO` where no `--to` is given, and an empty one names none.
 
 `plx-template` is the template engine, at the Plexus version from the same repo, and `plx` depends on it as a library.
 It knows templates, answers, rendering and three-way merging.

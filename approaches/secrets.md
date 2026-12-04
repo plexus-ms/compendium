@@ -58,9 +58,10 @@ Rotating such a value is a two-step act, the running service told first, the vau
 `<tenant>` is read by the platform playbooks and holds the runtime secrets.
 It has one item per app with one section per environment (`op://<tenant>/<app>/production/<field>`, `staging` for the second environment, a further section for a further environment), and one item per shared service or host thing.
 `<tenant>-ci` is read by CI's jobs, with its service account or through a runner's Connect server, and holds CI's own credentials by service, and one item per app repo for its build-time secrets, `repo_<repo>`.
-That item has no environment dimension, because an image is built once and promoted ([§ 4 PLX-Delivery](delivery.md)); which items exist is [§ 8 PLX-Delivery](delivery.md).
+That item has no environment dimension, because an image is built once and promoted ([§ 4 PLX-Delivery](delivery.md)); which items exist, and which job reads each, is [§ 8 PLX-Delivery](delivery.md).
 `<tenant>-ci-host` is read by the tenant's runner hosts alone, when they are set up, and reaches no job.
 The repo then holds at most one Actions secret, the service account token, and none where its jobs read the vault through a Connect server alone; every job loads what it needs from the vault by pointer, so a rotation is a change in the vault and nothing in the repo.
+The one exception is the key of the tenant's GitHub App, which a repo that reads nothing else from the vault may hold on the forge instead, for the jobs that only push ([§ 8 PLX-Delivery](delivery.md)).
 Hosts and other non-secret facts never go into a vault.
 The deploy target of an app per environment is the platform inventory's record ([PLX-Environment](../contracts/environment.md)), and sensitivity is the one property that forces a value out of git.
 A vault's environment feature is a developer's convenience for a local `.env`, never a system of record.

@@ -74,7 +74,7 @@ In a package repo a package's `dist/` is a build product and never a commit, so 
 In an app repo `publish` depends on the `build` of the same project and on nothing else, is never cached, and runs each app's `publish` script, which makes the app's image ([§ 4 PLX-Delivery](delivery.md)); a package repo's `publish` is no Turbo task (§ 1).
 No task depends on another to keep an order of gates: `test` does not depend on `check`, and `e2e` not on `test`.
 That order is the mise tasks' and the workflows' ([§ 3 PLX-Repo](../contracts/repo.md)), because a task's hash takes in the hashes of the tasks it depends on: `test` on `build` would put the app's platform into the hash of `test`, and a pass on one platform would no longer count on another.
-Each verb is its own `turbo run`, since a cache setting holds for a whole invocation, and `check` and `test` never share a run with `build`, `e2e` and `publish`, which read and write another cache; the tasks run Turbo through the rendered script `turbow`, which names the cache a verb may use ([§ 8 PLX-Delivery](delivery.md)).
+A cache setting holds for a whole `turbo run`, so the tasks run Turbo through the rendered script `turbow`, which names the cache a verb may use, and `check` and `test` never share a run with `build`, `e2e` and `publish`, which read and write another cache ([§ 8 PLX-Delivery](delivery.md)).
 
 A task's hash is what the caches key it by, so what enters it is chosen task by task.
 Test files are not inputs of `build`: the root `turbo.json` takes them out of its `inputs` by their names and directories, so a change to a test alone rebuilds nothing and deploys nothing.

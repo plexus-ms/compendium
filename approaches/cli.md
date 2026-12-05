@@ -19,7 +19,7 @@ This module is the `plx` family of command-line tools:
 `plx`, `plx-ci` and `plx-dev` are built on `@plexus-ms/lib`.
 `@plexus-ms/lib` renders and merges templates through `plx-template`, which depends on no Plexus package.
 
-A repo takes `plx` and `plx-ci` as one line each in its `mise.toml` tools table, written by the repo templates and moved with each version the repo takes, and its workflows call the pins, but for a job `deploy`, which installs both at the same version itself, with Ansible and the collection `plexus.platform` it runs the stack playbook from; `plx-template` arrives as a dependency of `plx`, at the same version.
+A repo takes `plx` and `plx-ci` as one line each in its `mise.toml` tools table, written by the repo templates and moved with each version the repo takes, and its workflows call the pins, but for a job `deploy`, which installs both at the same version itself, with the collection `plexus.platform` at that version and Ansible, which it runs the stack playbook from; `plx-template` arrives as a dependency of `plx`, at the same version.
 The page states the case for the tool and the rules that keep it a bag of verbs rather than a system; it is a candidate, so it states no requirements yet.
 
 
@@ -125,14 +125,14 @@ The engine runs on the Node that runs `plx`, with git for the merge of a file, s
 The manifesto's objection to control planes applies to a tool of one's own.
 Three rules keep a CLI a bag of verbs rather than a system:
 
-- Every subcommand is stateless and hand-runnable, and `--dry-run` prints the exact commands it would run, and for `deploy` runs each stack's playbook in check mode.
+- Every subcommand is stateless and hand-runnable, and `--dry-run` prints the exact commands it would run, and for `deploy` runs each stack's playbook with `--check --diff`, which reaches the host and changes nothing there.
   A stranded operator copies the printed commands; that is the degradation test, kept.
 - The tool has no configuration file of its own.
   It reads the artifacts that already exist: markers, inventory, `compose.yaml`, module pages, and the templates it bundles.
 - Nothing is installed on a host for a deploy; that stays true.
   The work on the host is the stack playbook's, run from the deployer over SSH ([§ 1 PLX-Platform](platform.md)), so what reaches a host is readable in the collection at the version the repo is on, not in a script shipped alongside.
 
-The dry run of `ship` is the one exception to "a dry run performs no effect": it previews the unreleased templates in scratch clones, performed in every mode because nothing the operator owns changes.
+Two dry runs have an effect: the dry run of `ship` previews the unreleased templates in scratch clones, and that of `deploy` renders the compose files into a temporary directory it names and runs each stack's playbook in check mode, which reaches the host; both are performed in every mode because nothing the operator owns changes.
 
 
 ## § 5 What it does not solve

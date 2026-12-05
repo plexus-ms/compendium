@@ -260,8 +260,9 @@ The repos that ship the methodology:
 The templates in `tooling`, from which `plx new` generates a unit and by which `plx update` re-syncs it:
 
 - `repo-turbo`, a tenant app repo: a Turborepo monorepo with `apps/` consuming the packages, or with `publishes_packages` a package repo.
-- `app-nextjs`, a Next.js app inside an app repo: contract-verb scripts and its Dockerfile, and its services in the compose file of its stack with the contract labels.
-- `repo-operations`, a tenant's operations repo: a thin playbook mounting the platform layer's collection and, on request, one mounting the infrastructure layer's, the Terraform root `ci/` with its task `ci-hosts` for a tenant whose CI runs on runner hosts of its own, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, and the stacks of the software the tenant runs without building it with the workflow that deploys them.
+- `app-nextjs`, a Next.js app inside an app repo: contract-verb scripts and its Dockerfile, and no compose file: its services are in the stack that names its image.
+- `repo-operations`, a tenant's operations repo: a thin playbook mounting the platform layer's collection and, on request, one mounting the infrastructure layer's, the Terraform root `ci/` with its task `ci-hosts` for a tenant whose CI runs on runner hosts of its own, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, and the workflow that deploys the stacks of the software the tenant runs without building it, which a person creates from the template `stack`.
+- `stack`, a stack inside a repo: its compose file and marker, generated once when `plx new` creates it and never re-synced.
 - `e2e-playwright`, an app's end-to-end suite inside an app repo: a workspace package at `e2e/<app>` that starts the app's build output and runs its specs with Playwright ([§ 3 PLX-JS](../approaches/js.md)).
 - `updates`, beside either repo template: the update bot's configuration and the workflow that runs `plx update` ([PLX-Updates](../approaches/updates.md)).
 
@@ -471,7 +472,7 @@ The seam between dev and ops, made explicit as two contracts: what an app owes t
 
 ### § 5.1 App contract
 
-What the pipeline relies on for every app: a package under `apps/<app>/` with a marker, one Dockerfile at `apps/<app>/Dockerfile`, one image named by its commit and the hash of its build, logs on stdout, and a pipeline of the verbs.
+What the pipeline relies on for every app: a workspace package under `apps/<app>/` with a marker, one Dockerfile at `apps/<app>/Dockerfile`, one image named by its commit and the hash of its build, logs on stdout, and a pipeline of the verbs.
 How an app runs is its stack's (§ 5.4).
 [PLX-App](../contracts/app.md).
 
@@ -792,7 +793,7 @@ It would be piloted first in `plexus-ms`, whose repos are public and run on the 
 ### § 13.3 Templates and re-sync
 
 What cannot be a dependency arrives through a template and is re-synced by a three-way merge, as a pull request the repo opens for itself from its own CI (`plx update`, mounted by the template `updates`); the three scaffolding tiers decide where a new artifact goes.
-The templates are rendered from the answers in the markers (§ 1.4): `plx new` creates a repo or an app, `plx update` merges what changed between the render of the version a repo is on and the render of the one it takes, and `plx apply` brings a repo's files in line after a marker was edited by hand.
+The templates are rendered from the answers in the markers (§ 1.4): `plx new` creates a repo, an app or a stack, the files of a stack generated once and never re-synced, `plx update` merges what changed between the render of the version a repo is on and the render of the one it takes, and `plx apply` brings a repo's files in line after a marker was edited by hand.
 The template engine, `plx-template`, renders and merges and knows nothing of Plexus, so an update can also be done by hand in its two verbs.
 A repo takes a version by the step of its number and its own schedule, and rests on the one it has in between ([§ 3 PLX-Updates](../approaches/updates.md)).
 

@@ -19,7 +19,7 @@ This module is the `plx` family of command-line tools:
 `plx`, `plx-ci` and `plx-dev` are built on `@plexus-ms/lib`.
 `@plexus-ms/lib` renders and merges templates through `plx-template`, which depends on no Plexus package.
 
-A repo takes `plx` and `plx-ci` as one line each in its `mise.toml` tools table, written by the repo templates and moved with each version the repo takes, and its workflows call the pins, but for a job `deploy`, which installs both at the same version itself; `plx-template` arrives as a dependency of `plx`, at the same version.
+A repo takes `plx` and `plx-ci` as one line each in its `mise.toml` tools table, written by the repo templates and moved with each version the repo takes, and its workflows call the pins, but for a job `deploy`, which installs both at the same version itself, with the collection `plexus.platform` at that version and Ansible, which it runs the stack playbook from; `plx-template` arrives as a dependency of `plx`, at the same version.
 The page states the case for the tool and the rules that keep it a bag of verbs rather than a system; it is a candidate, so it states no requirements yet.
 
 
@@ -29,13 +29,13 @@ The page states the case for the tool and the rules that keep it a bag of verbs 
 
 - `overview`, the map of a folder of repos;
 - `doctor`, the repo's checks (§ 13.4 PLX);
-- `new`, which creates a repo, or an app inside a repo, from the templates it bundles and the answers it is given ([§ 3 PLX-Updates](updates.md));
+- `new`, which creates a repo, or an app or a stack inside a repo, from the templates it bundles and the answers it is given ([§ 3 PLX-Updates](updates.md));
 - `apply`, which brings a repo's files in line with its markers after one was edited by hand ([§ 3 PLX-Updates](updates.md));
 - `update`, by which a repo takes a version, and `update --recursive`, which runs it over many repos ([§ 3 PLX-Updates](updates.md));
 - `requirements`, the standard's requirements check (§ 1.8 PLX);
 - `changeset`, the changeset a dependency bump owes ([§ 5 PLX-Delivery](delivery.md));
 - `umbrella up` and `umbrella down`, one pnpm workspace over several clones for developing a package in the app of another repo ([§ 5 PLX-Delivery](delivery.md));
-- `deploy`, the ops verb ([§ 6 PLX-Delivery](delivery.md)), which deploys every stack of a checkout that has a record in an environment through the stack playbook: of an app repo's checkout from the inventory it is given (`plx deploy --inventory <path>`), the environment following from the forge's event and branch in a job, and of the operations repo's from its own (`plx deploy --environment <name>`).
+- `deploy`, the ops verb ([§ 6 PLX-Delivery](delivery.md)), which deploys every stack of a checkout that has a record in an environment through the stack playbook, in every repo from the inventory it is given (`plx deploy --inventory <path>`, the operations repo's own `inventory` in the operations repo), the environment following from the forge's event and branch in a job or from `--environment`.
 
 `new` tells a repo from an app by where the directory lies: inside a repo whose root holds a marker, it creates an app with the root marker's answers, and anywhere else a repo.
 A repo is created from its repo template with `updates` beside it, as in `plx new <dir> repo-turbo updates` or `plx new <dir> repo-operations updates` ([PLX-Updates](updates.md)).
@@ -49,7 +49,7 @@ The checks against the templates run only where the running `plx` is the version
 The verbs are mounted on the forge by the workflows every repo template renders in full ([§ 2 PLX-Delivery](delivery.md)), which call `plx` and `plx-ci` at the version the repo is on, and are run by hand from a checkout otherwise.
 The workflows carry no logic, only the mounts.
 
-`plx-ci` carries what a CI job needs beside the repo's verbs and the ops verbs, at the Plexus version from the same repo: `setup`, the one step that prepares a job of each kind ([§ 2 PLX-Delivery](delivery.md)), and `image`, the `publish` script that makes an app's image ([§ 4 PLX-Delivery](delivery.md)).
+`plx-ci` carries what a CI job needs beside the repo's verbs and the ops verbs, at the Plexus version from the same repo: `setup`, the one step that prepares a job of each kind ([§ 2 PLX-Delivery](delivery.md)), and `image`, which the repo's `publish` runs at its root to make every app's image ([§ 4 PLX-Delivery](delivery.md)).
 Each is one line of a workflow or a script and runnable by hand with the same keys in the environment.
 It is a package of its own so that the CI of one tenant can change without moving every tenant's `plx`.
 
@@ -125,14 +125,14 @@ The engine runs on the Node that runs `plx`, with git for the merge of a file, s
 The manifesto's objection to control planes applies to a tool of one's own.
 Three rules keep a CLI a bag of verbs rather than a system:
 
-- Every subcommand is stateless and hand-runnable, and `--dry-run` prints the exact shell and ssh it would run.
+- Every subcommand is stateless and hand-runnable, and `--dry-run` prints the exact commands it would run, and for `deploy` runs each stack's playbook with `--check --diff`, which reaches the host and changes nothing there.
   A stranded operator copies the printed commands; that is the degradation test, kept.
 - The tool has no configuration file of its own.
   It reads the artifacts that already exist: markers, inventory, `compose.yaml`, module pages, and the templates it bundles.
 - Nothing is installed on a host for a deploy; that stays true.
   The work on the host is the stack playbook's, run from the deployer over SSH ([§ 1 PLX-Platform](platform.md)), so what reaches a host is readable in the collection at the version the repo is on, not in a script shipped alongside.
 
-The dry run of `ship` is the one exception to "a dry run performs no effect": it previews the unreleased templates in scratch clones, performed in every mode because nothing the operator owns changes.
+Two dry runs have an effect: the dry run of `ship` previews the unreleased templates in scratch clones, and that of `deploy` renders the compose files into a temporary directory it names and runs each stack's playbook in check mode, which reaches the host; both are performed in every mode because nothing the operator owns changes.
 
 
 ## § 5 What it does not solve

@@ -471,7 +471,7 @@ The seam between dev and ops, made explicit as two contracts: what an app owes t
 
 ### § 5.1 App contract
 
-What the pipeline relies on for every app: a package under `apps/<app>/` with a marker, one Dockerfile at `apps/<app>/Dockerfile`, one image named by its commit and the hash of its build, logs on stdout, and a pipeline of the verbs.
+What the pipeline relies on for every app: a workspace package under `apps/<app>/` with a marker, one Dockerfile at `apps/<app>/Dockerfile`, one image named by its commit and the hash of its build, logs on stdout, and a pipeline of the verbs.
 How an app runs is its stack's (§ 5.4).
 [PLX-App](../contracts/app.md).
 

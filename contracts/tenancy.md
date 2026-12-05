@@ -35,7 +35,7 @@ Substance stays partitioned because the tenant is the trust boundary.
 > - `PLX-Tenancy/SlugEverywhere`: The slug SHOULD appear consistently in the tenant's forge org name, VM hostnames, and vault name.
 
 One greppable name threads through every layer.
-Every deployed service carries it as the label `plexus.tenant=<slug>`, which the app contract requires (`PLX-App/TenantLabel`).
+Every deployed service carries it as the label `plexus.tenant=<slug>`, which the stack contract requires (`PLX-Stack/TenantLabel`).
 The label makes the boundary visible exactly where it otherwise blurs: staring at a host wondering whose service this is.
 The inventory groups are not on the list.
 The shipped playbooks target fixed group names (`platform`, `ci`, `proxmox`, `pbs`, `haproxy`, `guests`; [§ 1 PLX-Platform](../approaches/platform.md)), and a host runs one tenant's services, so the slug on a group would repeat what the repo already says.
@@ -50,7 +50,7 @@ The repo is not named `platform`, since `platform` names the layer alone, and th
 > - `PLX-Tenancy/RepoNames`: The operations repo SHOULD be named `operations` and the default web monorepo `web`.
 
 Every tenant repo other than the operations repo is an app repo, and further app repos are named after their product.
-The operations repo holds the third-party apps the tenant merely operates, each under `apps/<app-name>/`, and the tools know it as the repo generated from the operations template ([PLX-App](../contracts/app.md)).
+The operations repo holds the stacks of the software the tenant runs without building it, in the layout every stack has ([§ 2 PLX-Stack](stack.md)), and the tools know it as the repo generated from the operations template.
 Org membership governs code access; a person in tenant A's org is simply not in tenant B's.
 Inside the org, the layout follows three cardinalities: one trust domain, N release cycles, one operations repo.
 A **repo** is one release cycle and one toolchain contract ([PLX-Repo](../contracts/repo.md)) inside a tenant.
@@ -64,9 +64,9 @@ The ops side gets a repo of its own because everything about it is repo-level an
 Co-locating it in one arbitrary app repo would be an asymmetry every second reader has to be told about.
 
 Within an app repo, the monorepo's benefits remain direct: apps and the packages they share version together, cross-cutting changes land as one atomic commit, and it is safe because a repo is one access boundary.
-With several apps in one repo, deploys are per-app and promotion is repo-wide; a product that persistently needs its own release cadence is the one reason to give it its own repo within the tenant's org.
-Adding an app to the tenant therefore touches two repos: the app itself lands in its source repo, and its host, loopback port, and env values land as one inventory record in the operations repo ([PLX-Ingress](../approaches/ingress.md)).
-That is the design working, not friction: the ops-side act of binding an app to a host is explicit and reviewed.
+With several stacks in one repo, deploys are per stack and promotion is repo-wide; a product that persistently needs its own release cadence is the one reason to give it its own repo within the tenant's org.
+Adding a stack to the tenant therefore touches two repos: the stack itself lands in its source repo, and its host, loopback port, and env values land as one inventory record per environment in the operations repo ([PLX-Ingress](../approaches/ingress.md)).
+That is the design working, not friction: the ops-side act of binding a stack to a host is explicit and reviewed.
 
 
 ## § 4 Arrangements between tenants

@@ -25,7 +25,7 @@ It has a stable hostname that the platform treats as the host's name in the inve
 It has outbound internet access for packages, container images, and the overlay or vault endpoints the roles talk to.
 Inbound, ports 80 and 443 reach it from the public internet, directly on a public address or through a layer-4 ingress.
 Such an ingress routes by SNI and Host header and announces the real peer with the PROXY protocol, which [PLX-Ingress](../approaches/ingress.md) believes only from configured sources.
-Its disk holds the container images, the app directories, and whatever data the apps keep on the host.
+Its disk holds the container images, the environments' directories, and whatever data the stacks keep on the host.
 Sizing is the tenant's call, and the standard says nothing about it.
 
 Everything else is the platform's job and belongs to no contract.

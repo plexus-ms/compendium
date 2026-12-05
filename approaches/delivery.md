@@ -6,7 +6,7 @@ code: PLX-Delivery
 maturity: standard
 binds: repo
 depends: [PLX-Repo]
-consumes: [PLX-App, PLX-Host, PLX-Environment]
+consumes: [PLX-App, PLX-Stack, PLX-Host, PLX-Environment]
 order: 17
 ---
 
@@ -14,8 +14,8 @@ A CI/CD system needs state (what exists), events (something changed), and proced
 Plexus puts state in git, takes events from a forge someone else operates, and runs only stateless procedures.
 This module is everything between a tested commit and a running container or a published package: the verbs a pipeline runs, the workflows that mount them, the branch model that decides what runs where, where the jobs run and the caches they share, and the recovery when a deploy fails.
 
-It binds a repo, and each section says which kind: an app repo publishes images and deploys them, a package repo publishes packages, the operations repo deploys third-party apps and publishes nothing.
-The app's side of being deployed, the compose file, the healthcheck, the Dockerfile and the image's name, is [PLX-App](../contracts/app.md); the host's side is [PLX-Host](../contracts/host.md).
+It binds a repo, and each section says which kind: an app repo publishes images and deploys them, a package repo publishes packages, the operations repo deploys the stacks of software the tenant does not build and publishes nothing.
+An app's side, its Dockerfile and its image's name, is [PLX-App](../contracts/app.md); a stack's side of being deployed, its compose file, its healthchecks and its directory on the host, is [PLX-Stack](../contracts/stack.md); the host's side is [PLX-Host](../contracts/host.md).
 
 
 ## § 1 The verbs and the jobs
@@ -25,7 +25,7 @@ The app's side of being deployed, the compose file, the healthcheck, the Dockerf
 A pipeline runs two kinds of verb.
 The repo verbs are root mise tasks of the repo ([§ 3 PLX-Repo](../contracts/repo.md)), which the job `repo` runs in a checkout exactly as a developer runs them, in the order of the gates: `test`, which runs `check` first, then `build`, `e2e` and `publish`.
 `publish` puts the repo's tested artifacts into a registry: in an app repo each app's image (§ 4), in a package repo its packages (§ 5); the operations repo's is empty.
-`deploy` is the one delivery verb, a command of `plx` ([PLX-CLI](cli.md)), the same for every repo, and no repo has a task for it: it launches a published image where the operations repo's inventory places the app (§ 6).
+`deploy` is the one delivery verb, a command of `plx` ([PLX-CLI](cli.md)), the same for every repo, and no repo has a task for it: it deploys each stack of the repo where the operations repo's inventory places the stack's environment (§ 6).
 `deploy` never builds: the operations repo deploys images it never built, a rollback re-launches an image published long ago, and a re-run deploys the same artifact again.
 Whatever operates on a repo without having written it reaches it only through these verbs (`PLX-Repo/OperatorBoundary`); the incantations behind them are the repo's own.
 
@@ -33,7 +33,7 @@ What has been done is decided by content, never by a diff.
 Every task behind the repo verbs is keyed by Turbo's hash of its inputs, and a task whose hash a cache already holds is replayed from there (§ 8); `publish` is the one task never replayed.
 The same inputs are therefore built once and tested once, whatever branch or run asks, and an app's image is made once per content (§ 4).
 That an image was tested follows from the order of the steps in one job, and nothing records it: `publish` runs only once `test`, `build` and `e2e` have passed in that job, on the same machine.
-Hand-run, `publish` publishes what the checkout holds, and `deploy` deploys the image the commit names.
+Hand-run, `publish` publishes what the checkout holds, and `deploy` deploys the images the commit names.
 
 
 ## § 2 Workflows and the pipeline
@@ -48,7 +48,7 @@ A workflow is a mount, named after the occasion that runs the verbs, and a step 
 No `run:` line holds an expression of the forge or logic of the shell: an input reaches a tool through the step's `env:`, and beyond a plain command a line holds at most a quoted variable of that `env:`, as the argument of a third-party tool that cannot read it from the environment, or is the step that leaves the overlay, `sudo netbird down || true`, which must not fail a job that has done its work.
 
 The job `repo` runs the repo verbs in one checkout, in the order of the gates, as far as its workflow goes, with the `plx` and `plx-ci` the repo's `mise.toml` pins, on a `repo` slot (§ 8).
-The job `deploy` runs nothing of the repo's code, on a `delivery` slot: it installs `plx` and `plx-ci` at the version the template wrote into the workflow and runs `plx deploy` (§ 6).
+The job `deploy` runs nothing of the repo's code, on a `delivery` slot: it installs `plx`, `plx-ci` and the collection `plexus.platform` at the version the template wrote into the workflow, and Ansible at a major the templates state, and runs `plx deploy` (§ 6); a run installs Ansible and the collection whether or not a stack has a record, and `plx deploy` needs them only where one has.
 It is never cancelled, since a deploy cut off between migrate and up would strand the host; it is queued, at most one running and the newest waiting, per branch in an app repo and for production in an operations repo.
 
 `plx-ci setup` is the one step that prepares a job, of one of four kinds: `repo`, told with `--publishes` what the repo's `publish` puts into a registry (`images`, `npm`, `github` or `nothing`), `deploy`, `changeset` and `update`.
@@ -104,13 +104,13 @@ The hotfix back-merge is what keeps the fast-forward possible: after it, `main` 
 Release tooling built for registries (changesets) has nothing to version in an app repo, which is why it is excluded outright; packages version by different physics (§ 5), and the two models are never mixed.
 
 Which host an environment *is*, is inventory, not convention: `main`→`production` and `develop`→`staging` name environments, and the deploy verb is the one place that maps a branch to its environment.
-The binding, which VM, which inventory record, which domain, lives in the operations repo's inventory ([§ 3 PLX-Platform](platform.md)), one record per app and environment.
+The binding, which VM, which inventory record, which domain, lives in the operations repo's inventory ([§ 3 PLX-Platform](platform.md)), one record per stack and environment.
 An app repo's job `deploy` reads it from a checkout of the tenant's operations repo, made with a token of the tenant's GitHub App ([PLX-Environment](../contracts/environment.md)).
-An app without a record in an environment has no deployment there, and a push to that environment's branch publishes its image and deploys nothing.
+A stack without a record in an environment has no deployment there, and a push to that environment's branch publishes its apps' images and deploys nothing of it.
 The operations repo itself needs no environment branches because it has no release cycle of its own to promote: staging and prod are two inventory groups in one file, and a playbook run targets one of them.
 
-The model: **the unit of deployment is the app; the unit of promotion is the repo.**
-Publishing and deploying act per app and on content: a merge to an environment branch deploys every app into that environment, builds exactly the apps whose inputs, their own directory plus every workspace package they depend on, changed (§ 4), and restarts only those whose image or compose file changed (§ 6).
+The model: **the unit of deployment is the stack; the unit of promotion is the repo.**
+Publishing acts per app and deploying per stack, both on content: a merge to an environment branch builds exactly the apps whose inputs, their own directory plus every workspace package they depend on, changed (§ 4), deploys every stack of the repo into that environment, and restarts only the services whose image or configuration changed (§ 6).
 The decision is a content hash per app, Turbo's hash of the app's `build` task, which covers merge commits, squash merges, multi-commit direct pushes and force-pushes identically, stateless and without bookkeeping: a docs-only merge builds nothing, and a `packages/ui` change rebuilds its dependents.
 Promotion therefore builds nothing that `develop` built: only an app whose inputs on `main` differ from everything the registry has seen is built again.
 
@@ -118,7 +118,7 @@ Promotion is the whole repo: `develop → main` asserts *everything on `develop`
 Selective promotion would put on prod a repo state that never existed on staging, destroying the one guarantee environment branches exist to give.
 
 Two boundaries of the model.
-The operations repo has no release cycle: its ops side is not an app, and applying it is a playbook run by an operator, never by CI ([§ 1 PLX-Platform](platform.md)); the third-party apps it holds *are* apps, which its `deploy` deploys on a push to `main` or when started by hand (§ 6).
+The operations repo has no release cycle: its ops side is not an app, and applying it is a playbook run by an operator, never by CI ([§ 1 PLX-Platform](platform.md)); the stacks it holds, of software the tenant does not build, are stacks like any other, which its `deploy` deploys on a push to `main` or when started by hand (§ 6).
 And the escape valve is a repo split, not a process patch: two products in one tenant that *persistently* need independent release cadences go to two repos, inside the same org and on the same contract, and promotion never becomes partial.
 
 
@@ -126,19 +126,20 @@ And the escape valve is a repo split, not a process patch: two products in one t
 
 This section binds app repos.
 An app's image is a copy of the output its `build` left, named by its commit and by the hash of its build (`PLX-App/ImageName`), in the tenant's forge registry under the tenant's own organisation, and pushed with the job's own forge token.
-`publish` runs each app's `publish` script after the app's `build`; for an app from `app-nextjs` it is `plx-ci image`, which adds the commit's tag to the image the registry already holds for the hash, or else builds the image for linux/amd64 from the output directory with the app's Dockerfile and pushes it under both tags.
+The repo's `publish` makes every app's image once, at the checkout's root, after Turbo's `publish` run has built every app: `plx-ci image` takes `apps/<app>/` as the build context, as `build` left it, and the app's `apps/<app>/Dockerfile`, which does not build the app (`PLX-App/Dockerfile`).
+The image's key is Turbo's hash of the app's `build` task, asked of Turbo and never of a file the app writes, so one rule serves an app of any toolchain; an image whose key the registry holds is only tagged with the commit, and any other is built for linux/amd64 and pushed under both tags.
+The step runs outside Turbo so that it sees every variable the build's hash reads, which a Turbo task's strict environment drops.
+The key is the hash the build ran with only where git ignores the build output (`PLX-App/WorkspacePackage`), since the output would otherwise be an input of the hash it is keyed by.
+The key covers the Dockerfile and `.dockerignore` only while they are among the build's `inputs`, which the default includes; an app that narrows its `inputs` keeps its key when they change, and its old image is only tagged.
 No app writes the registry check or the build itself, and the header of `plx-ci image` in `tooling` states its steps.
 The registry is the one place that says whether an image exists, so the cache and the registry cannot disagree, and a change to tests alone publishes nothing new, since test files are not inputs of `build` ([§ 2 PLX-JS](js.md)).
 Nothing starts the image or its compose file before the staging deploy; the deploy's healthcheck and rollback are the image's check (§ 6).
 
-The build happens outside Docker, and its output runs only on the platform it was built on, so `plx-ci image` refuses to make an image from it on a machine other than Linux x64; the Dockerfile of `app-nextjs` only copies the one directory into a Debian slim base pinned by digest ([§ 7 PLX-App](../contracts/app.md), [§ 3 PLX-JS](js.md)).
+The build happens outside Docker, and its output runs only on the platform it was built on, so `plx-ci image` refuses to make an image from it on a machine other than Linux x64; the Dockerfile of `app-nextjs` copies the one directory into a Debian slim base pinned by digest ([§ 7 PLX-App](../contracts/app.md), [§ 3 PLX-JS](js.md)).
 Where the job reaches a trusted cache server, the `build` that `e2e` and `publish` depend on is restored from what the step `build` wrote, and the image is the directory `e2e` tested; where it reaches none, each of the three steps builds the app again from the same inputs, and the image is a build of the content `e2e` tested, not of its directory.
 A repo has one server-actions key for all its apps, the field `server-actions-key` of the item `repo_<repo>` in the vault `<owner>-ci`, which `plx-ci setup` reads and hands to the `build` and `publish` steps alone.
 The key is no input of the hash and lies in plain text in the output, so in the trusted cache and in every image; development machines never get it, and a new key is taken together with a change that moves the build hash.
 Publishing for one platform (amd64) is the default; multi-arch is a deferred decision with a trigger (§ 6.7 PLX).
-
-An app whose Dockerfile is not from the template builds itself, in stages, from a context that `turbo prune --docker` makes; its `publish` script is `plx-ci image --pruned`.
-The server-actions key and the npmrc of the tenant's private packages reach such a build as BuildKit secrets, never as build arguments, so its Dockerfile bakes no secret into a layer; on a runner host a step that reads a secret through a mount may be served from the cache of another job's build, made with that job's secret (§ 8).
 
 Images accumulate in the forge's registry unboundedly, each under its commit, which rollback and re-deploys rely on.
 
@@ -173,7 +174,7 @@ The packages are private to the tenant, carry the tenant's forge organisation as
 `publish` authenticates with the workflow's own token (`packages: write`), so there is no stored token here either, no trusted publisher to register and no manual first publish.
 A repo that installs such packages says so with the answer `private_packages_scope`.
 The template then maps the scope to the registry in `pnpm-workspace.yaml`, exempts it from the release age there and in the update bot's rules ([§ 2 PLX-Updates](updates.md)), and grants the repo's workflows `packages: read`.
-No repo holds a token for reading: a CI job writes its own token into a user-level npmrc of its own, which an app's own Dockerfile receives as a BuildKit secret for its installs (§ 4), and a developer keeps one in `~/.npmrc`.
+No repo holds a token for reading: a CI job writes its own token into a user-level npmrc of its own, and a developer keeps one in `~/.npmrc`.
 The forge grants a workflow of another repo read access per package, by hand in the package's settings, so a new package is granted to each repo that installs it; a missing grant fails the install with a 403.
 A package is built before it is published: its `exports` name compiled files, with a `default` condition so that `require` resolves them as well, and the relative imports in the output carry `.js`.
 The consumer of a published package compiles nothing of it.
@@ -196,46 +197,55 @@ It is generated from `repo-turbo` like a tenant's web repo and takes its arrange
 
 ## § 6 Deploy semantics
 
-This section binds every repo that deploys: app repos through their pipeline, the operations repo for the third-party apps under its `apps/`.
-It describes what the shared deploy verb (`plx deploy`, [PLX-CLI](cli.md)) does, so the contract requirements riding on it ([`PLX-App/Healthcheck`](../contracts/app.md), [§ 9.2 PLX-App](../contracts/app.md)) make sense.
-The verb's behaviour is documented here rather than required; the contracts it serves are what carry requirements.
+This section binds every repo that deploys: app repos through their pipeline, and the operations repo for the stacks it holds.
+It describes what the deploy does, so the contract requirements riding on it ([§ 7 PLX-Stack](../contracts/stack.md), [§ 9.2 PLX-Stack](../contracts/stack.md)) make sense.
+Its behaviour is documented here rather than required; the contracts it serves are what carry requirements.
 
-The verb stages the rendered compose file on the host, pulls, runs `migrate` where the file declares it, swaps the file into place, brings the app up and waits for its healthcheck, and on failure restores the previous file and brings that up again; each step is one line of shell over ssh, and the header of `deploy.ts` in `tooling` states them.
-It renders the app's `compose.yaml` from the invoking checkout onto the host, pinning the image ref in place of `${PLEXUS_DEPLOYMENT_IMAGE}`, and the commit in place of `${PLEXUS_COMMIT_SHA}` where it is given one and the file uses the placeholder ([§ 3 PLX-App](../contracts/app.md)).
-Before staging, it refuses a rendered file whose app service declares no `healthcheck` (`PLX-App/Healthcheck`), which it could never see turn healthy, and never reaches the host.
-A failure anywhere before the swap, a pull or a migrate, leaves the host exactly as it was, so the previous deployment keeps serving from its own compose file; the failing job is the alert.
-The verb ends without pulling or restarting when the host already serves the app from the same rendered file, healthy.
-A ref that names the image already live is the same deployment: `publish` tags every app's image with the commit, an unchanged app's among them, so the verb compares the images and not their refs.
-The commit an app is handed is left out of the comparison too, and the host keeps the one it shows.
-A promotion therefore restarts only the apps whose image or compose file changed, and the operations repo's deploy of every app on every push restarts only the one that changed.
+The deploy is `plx deploy` ([PLX-CLI](cli.md)), and the work on a host is the stack playbook's, which ships in the collection `plexus.platform` ([§ 1 PLX-Platform](platform.md)).
+`plx deploy` finds the stacks of the checkout that have a record in the environment it deploys, and resolves the image of each app for the commit, the one `PLX-App/ImageName` names, to its digest.
+It renders each stack's `compose.yaml` from the checkout, with each app's image pinned by its digest in place of `${PLEXUS_TAG}` (`PLX-Stack/ImageRef`), and the commit in place of `${PLEXUS_COMMIT_SHA}` where the file uses the placeholder ([§ 3 PLX-Stack](../contracts/stack.md)), so that a deployment is known by the commit it was deployed from.
+A repo with no stack, a problem the stack loader reports, a missing `ansible-playbook` or collection where some stack has a record, and an image that does not resolve each refuse the whole run before any host is reached.
+It hands the rendered file to the stack playbook, once per stack, all at once, by the `ansible-playbook` on its path, with the collection installed at the repo's version, which the verb does not check and whose install brings what it depends on.
+The stack playbook runs where `plx deploy` runs, a CI job or a person's machine, against the one host the stack's record names, as the deploy user and without privilege escalation, and is never installed on a host.
+It writes the rendered file into the environment's directory, `/opt/stacks/<stack>-<environment>/`, pulls, runs `migrate` where the file declares it, brings the stack up, and waits for every service that declares a healthcheck to report `healthy`.
+On failure it restores the previous `compose.yaml` and brings the stack up again; `.env` and `.env.secret` are the platform playbook's, which the deploy never writes ([§ 3 PLX-Platform](platform.md)).
+The header of the stack playbook in `tooling` states its steps.
 
-The verb reads everything from git (the compose file) and from the host (`docker ps` is runtime truth) and stores nothing.
-"Which version is live" is the running container's image, queryable from reality, and equally the image pinned in the compose file the host serves from.
-Rollback needs no memory across runs: the verb keeps the previous compose file until the run ends, and the image it pins is still in the host's cache.
-The rollback path never pulls: it has to work while the registry is down or a tag has been pruned, so it re-launches the cached image under the compose file it was serving from.
+A failure before `up`, a pull or a migrate, leaves the running containers as they were, so the previous deployment keeps serving; the failing job is the alert.
+Because every app's image is pinned by digest, an image that did not change yields a line of the file that did not change, and Compose decides per container what to re-create.
+A promotion therefore restarts only the services whose image or configuration changed, and the operations repo's deploy of every stack on every push restarts only what changed.
 
-The wait is deadline-based, not one-shot: the verb waits until the app service's container reports `healthy` to Docker or a deadline expires (reference: ~60 s), so a transient blip inside the window is absorbed.
-A down database fails the deploy, correctly, since the new code cannot serve, and the ensuing rollback is harmless by idempotence; the verb acts on *whether* the app service turned healthy, never on *why* not.
-The alert is deliberately minimal: hand-run, it is the verb's nonzero exit and its stderr; mounted in CI, the failing job *is* the alert, surfaced however the forge notifies.
+The deploy reads everything from git (the compose file) and from the host (`docker ps` is runtime truth) and stores nothing.
+"Which version is live" is the running container's image, queryable from reality, and equally the digest pinned in the compose file the host serves from.
+Rollback needs no memory across runs: the deploy keeps the previous `compose.yaml` until it ends, and the images it pins are still in the host's cache.
+The rollback path never pulls: it has to work while the registry is down or a tag has been pruned, so it re-launches the cached images under the compose file the stack was serving from.
+
+The wait is deadline-based, not one-shot: the deploy waits until every service that declares a healthcheck reports `healthy` to Docker or a deadline expires, so a transient blip inside the window is absorbed.
+A down database fails the deploy, correctly, since the new code cannot serve, and the ensuing rollback is harmless by idempotence; the deploy acts on *whether* the services turned healthy, never on *why* not.
+The alert is deliberately minimal: hand-run, it is the deploy's nonzero exit and its stderr; mounted in CI, the failing job *is* the alert, surfaced however the forge notifies.
 A richer channel is an observability concern (§ 12.4 PLX).
 
-Rollback's limit: it re-ups the previous image; it never reverses a migration.
-By the time the healthcheck fails, `migrate` has already run, and the old code comes back up against the new schema.
-That is sound only because the stateful profile makes it sound: every migration is backward-compatible with the release currently in production (`PLX-App/Stateful/ExpandContract`).
+Rollback's limit: it re-ups the previous images; it never reverses a migration.
+By the time a healthcheck fails, `migrate` has already run, and the old code comes back up against the new schema.
+That is sound only because the stateful profile makes it sound: every migration is backward-compatible with the release the environment currently runs (`PLX-Stack/Stateful/ExpandContract`).
 For the rare deploy that deliberately breaks that discipline, reverting is a restore from backup, not a re-up.
 
-A *first* deploy has no previous compose file: if the app service does not turn healthy, the verb fails loudly, and bringing a new app up is the operator's supervised act.
-`compose up -d` re-creates containers in place, so every deploy costs a few seconds of downtime, the accepted trade at this scale; zero-downtime choreography is a deferred decision with a trigger (§ 6.9 PLX).
+A *first* deploy has no previous compose file: if a service does not turn healthy, the deploy fails loudly, and bringing a new stack up is the operator's supervised act.
+The deploy removes nothing: an environment taken off a host, or a stack taken out of a repo, is removed from the host by hand.
+`compose up -d` re-creates containers in place, so every deploy that changes a service costs it a few seconds of downtime, the accepted trade at this scale; zero-downtime choreography is a deferred decision with a trigger (§ 6.9 PLX).
 
-The verb has a fence, and crossing it takes a deliberate, documented decision: no persistent state, no daemon, no UI, no reconciliation loop, no provisioning of platform resources at deploy time.
+The deploy has a fence, and crossing it takes a deliberate, documented decision: no persistent state, no daemon, no UI, no reconciliation loop, no provisioning of platform resources at deploy time.
 Anything outside it is an existing tool's job or an architecture change; whatever answers zero downtime, it stays a verb, not a reconciler.
 
-An app repo's job `deploy` runs `plx deploy --inventory <path>` in a checkout of the commit: it takes the environment from the forge's event and branch, and deploys every app under `apps/` that has a record in that environment, each as the image `PLX-App/ImageName` names for the commit.
-The operations repo's job `deploy` runs `plx deploy --environment production` in its own checkout, on a push to `main` that touches `apps/` or started by hand, where it can be run dry: it deploys every third-party app under `apps/` that has a record in its own inventory, each with the image its committed compose file pins.
-Either deploys the apps all at once; each app's narration is printed as one block, and the run ends with one line per app, `✓` or `✗`, and fails if any app failed.
-One app's failure stops no other's deploy; an app without a record is named in one line and deployed nowhere, and one whose record sits in an inventory file without a `plexus_deploy_target` fails the run, since a silent omission would report a deploy that never ran.
-Hand-run, it is `plx deploy deploy@host app --image <ref>` from any checkout that has the compose file, `plx deploy --environment <name> --inventory <path>` for every app of an app repo's checkout, or `plx deploy --environment <name>` in the operations repo.
-`plx -n deploy …` prints every ssh line it would run, which is what makes a forge-less deploy possible, with or without the tool.
+Every repo passes `--inventory`, the inventory directory of the operations repo that holds the records, since the deploy reads no other source of them.
+An app repo's job `deploy` runs `plx deploy --inventory operations/inventory`, the operations repo's checkout lying inside the checkout of the commit: it takes the environment from the forge's event and branch, and deploys every stack of the repo that has a record in that environment.
+The operations repo's job `deploy` runs `plx deploy --environment production --inventory inventory` in its own checkout, on a push to `main` that touches a stack or started by hand, where it can be run dry: it deploys every stack of the repo, each of software the tenant does not build and so with the images its committed compose file pins, that has a record in production.
+Either deploys the stacks all at once; each stack's narration is printed as one block, and the run ends with one line per stack.
+A stack that ran ends with the stack playbook's own result, `✓` for a deploy that went through and `✗` for one that was rolled back or failed; the verb adds its own lines for a stack without a record, a record without a target, an interrupted run and a run that ended before the playbook's last line, and the header of `deploy.ts` in `tooling` holds the words.
+The exit code decides: one stack's failure stops no other's deploy and fails the run, a stack without a record is a skipped line and no error where another stack has one, and a run in which no stack has a record in the environment fails, as does a record in an inventory file without a `plexus_deploy_target`, since a silent omission would report a deploy that never ran.
+A signal to `plx deploy` stops every playbook run, reports the stacks it stopped as interrupted and ends non-zero, and a playbook run that takes more than an hour is stopped and fails.
+Hand-run, it is `plx deploy --environment <name> --inventory <path>` in any repo's checkout, and the person needs `ansible-playbook`, the collection and ssh access to the host as the deploy user, and Docker with buildx logged in to the registry where a stack with a record runs an app of the repo, all only where some stack has a record.
+`plx -n deploy …` reads everything, the digests among them, and runs each stack's playbook with `--check --diff`: it reaches the host, changes nothing there, and keeps the rendered files in a temporary directory it names, and the `ansible-playbook` command it prints, without `--check --diff`, is the deploy, which is what makes a forge-less deploy possible, with or without the tool.
 The deploy host is substance: the inventory record's `plexus_deploy_target` ([PLX-Environment](../contracts/environment.md)).
 It is reached over the tenant's overlay network or a public forward, whichever the tenant's platform provides (§ 8).
 
@@ -296,7 +306,7 @@ The playbook can be run again by hand on the host, and nothing schedules it; not
 Every slot runs it on the host's network with no capability, so without sudo, without a Docker socket, which would be root on the host, and under the memory cap of its kind.
 
 **The BuildKit service** builds the images of `publish` for every slot, one daemon on the host's loopback that the role names to every slot as `BUILDKIT_HOST`; the role's defaults in `tooling` state how it is reached and fenced.
-It is shared by every job on the host, and so are its bounded memory and its layer cache: any job that reaches it can prune the cache, and a step that read a secret through a mount is reused by another job's build with the first job's secret (§ 4).
+It is shared by every job on the host, and so are its bounded memory and its layer cache: any job that reaches it can prune the cache.
 
 **The caches** are Turbo's remote cache, which replays a task whose inputs did not change from an earlier run on any machine that reads the same bucket.
 Each tenant keeps two buckets, with a lifecycle rule that expires objects after thirty days as their only eviction:
@@ -358,7 +368,7 @@ On GitHub Free, organisation secrets and variables reach public repositories onl
 
 **What a tenant sets up** once, by hand:
 
-- The vault `<owner>-ci` with the items above, whose service account token is the one CI secret of a repo; the App, installed on every repo; and on each inventory file that holds app records, its `plexus_deploy_target`.
+- The vault `<owner>-ci` with the items above, whose service account token is the one CI secret of a repo; the App, installed on every repo; and on each inventory file that holds records, its `plexus_deploy_target`.
   A tenant with no app to deploy and no vault sets `GH_CLIENT_ID` and `GH_PRIVATE_KEY` at its organisation instead.
 - The caches, for a tenant that keeps them: the two buckets with their lifecycle rule, and a storage key for each in `<owner>-ci-host`.
 - Under `byom`: the vault `<owner>-ci-host` with its items and a service account that reads it alone, the hosts in the map of the operations repo's `ci/` with the provider's token its pointer names and a durable place for its state, and, where a host runs one, a Connect server in 1Password with access to the CI vault alone.
@@ -378,10 +388,10 @@ The delivery verbs are commands of `plx` and `plx-ci` ([PLX-CLI](cli.md)), and t
 Both ship from `plexus-ms/tooling` at the Plexus version: the tools on npm, and every repo's workflows in its templates.
 A tenant repo pins both tools in its `mise.toml`, a job `deploy` installs them at the same version, and the pins move when the repo takes a version ([§ 3 PLX-Updates](updates.md)), so the verbs a workflow asks for are the ones the pinned tools have.
 Each verb's source file and each workflow states in its header what it does step by step.
-The verbs are tested in `tooling`, the deploy verb against a fake `ssh` and a fake `docker`, and `tooling`'s `e2e` creates each template as a newborn with `plx new` and runs the newborn's own verbs ([PLX-Updates](updates.md)).
+The verbs are tested in `tooling`, the stack playbook against a real Docker daemon, and `tooling`'s `e2e` creates each template as a newborn with `plx new` and runs the newborn's own verbs ([PLX-Updates](updates.md)).
 A workflow is forge-specific and disposable, while a verb is portable and permanent, which is why logic never lives in the YAML.
 A runner host is the playbook of `plexus.ci` with its roles `actions_runners` and `turbo_cache`, and the Terraform modules beside them, `ci_runner_host_user_data` and `hcloud_ci_runner_host`; Hetzner Cloud is the one provider a runner-host module is written for.
 The upstream repos that are no template's consumer (`tooling` and `compendium`) write their workflow `test` by hand, in full, as a template would: one job of the checkout, mise and the verbs, `test` on a push and `test`, then `e2e`, on a pull request in `tooling`, and `test` on a push in the compendium.
 
-§§ 4 to 6 carry no requirements: what they describe is done by the tooling and the templates, and the requirements the deploy verb serves are PLX-App's.
+§§ 4 to 6 carry no requirements: what they describe is done by the tooling and the templates, and the requirements the deploy serves are PLX-Stack's and PLX-App's.
 Preview environments per pull request are deliberately absent, a deferred decision with its trigger in § 6.8 PLX.

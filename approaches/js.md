@@ -10,7 +10,7 @@ order: 16
 ---
 
 [PLX-Repo](../contracts/repo.md) names six verbs and says nothing about what runs behind them.
-This module is the arrangement behind them for one stack, JS/TS, the first toolchain the standard has specified.
+This module is the arrangement behind them for one ecosystem, JS/TS, the first toolchain the standard has specified.
 A Python or Go repo takes the same repo contract with a toolchain module of its own, when one is written.
 
 
@@ -51,8 +51,8 @@ Formatting and linting is Biome, called directly and not through Turbo: repo-wid
 Biome is pinned exactly, because a formatter's minor release can reformat the repo, for instance by formatting a file type it left alone before.
 The update bot proposes the bump, and the lint in CI decides whether it merges.
 `biome.json` names its schema by the installed package's path, so the schema follows the pin and carries no version of its own.
-The app contract names no stack, so where it asks a stateful app for a `seed` entry point (`PLX-App/Stateful/Seed`), this toolchain spells it.
-It is a `seed` script in the app's `package.json`, run by a developer against a fresh database and never by the deploy verb.
+The stack contract names no toolchain, so where it asks a stateful stack for a `seed` entry point (`PLX-Stack/Stateful/Seed`), this toolchain spells it.
+It is a `seed` script in the `package.json` of the app whose image the stack's `migrate` runs, run by a developer against a fresh database and never by the deploy.
 An app from `app-nextjs` runs its tests with `node --test`, which runs no `.tsx` file and resolves no `@/` import; an app with such tests names its own runner in its `test` script.
 The concrete arrangement, the `mise.toml`, `turbo.json`, root `package.json`, hook config, Dockerfile, is not restated here.
 The template ships it ([PLX-Updates](updates.md)), and staying current with the template *is* the conformant arrangement.

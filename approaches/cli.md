@@ -35,7 +35,7 @@ The page states the case for the tool and the rules that keep it a bag of verbs 
 - `requirements`, the standard's requirements check (§ 1.8 PLX);
 - `changeset`, the changeset a dependency bump owes ([§ 5 PLX-Delivery](delivery.md));
 - `umbrella up` and `umbrella down`, one pnpm workspace over several clones for developing a package in the app of another repo ([§ 5 PLX-Delivery](delivery.md));
-- `deploy`, the ops verb ([§ 6 PLX-Delivery](delivery.md)), which takes one app to one host (`plx deploy <target> <app> --image <ref>`), or every app of a checkout that has a record in an environment: of an app repo's checkout from the inventory it is given (`plx deploy --inventory <path>`), the environment following from the forge's event and branch in a job, and of the operations repo's from its own (`plx deploy --environment <name>`).
+- `deploy`, the ops verb ([§ 6 PLX-Delivery](delivery.md)), which deploys every stack of a checkout that has a record in an environment through the stack playbook: of an app repo's checkout from the inventory it is given (`plx deploy --inventory <path>`), the environment following from the forge's event and branch in a job, and of the operations repo's from its own (`plx deploy --environment <name>`).
 
 `new` tells a repo from an app by where the directory lies: inside a repo whose root holds a marker, it creates an app with the root marker's answers, and anywhere else a repo.
 A repo is created from its repo template with `updates` beside it, as in `plx new <dir> repo-turbo updates` or `plx new <dir> repo-operations updates` ([PLX-Updates](updates.md)).
@@ -81,11 +81,11 @@ The tighter supply chain of § 2 comes with it.
 Three things a shell-script surface cannot do are answered by the same tool.
 
 **One parser instead of four.**
-The marker (§ 1.4 PLX), a module's frontmatter (§ 1.3 PLX), the app record in a tenant's inventory ([§ 3 PLX-Platform](platform.md)) and the labels in `compose.yaml` ([PLX-App](../contracts/app.md)) are formats that several verbs read.
+The marker (§ 1.4 PLX), a module's frontmatter (§ 1.3 PLX), the stack record in a tenant's inventory ([§ 3 PLX-Platform](platform.md)) and a stack's `compose.yaml` ([PLX-Stack](../contracts/stack.md)) are formats that several verbs read.
 Read by separate awk or sed, they form an unwritten contract: a quoted value, an indented list or a reordered key breaks one reader silently.
 `@plexus-ms/lib` holds one reader of the marker, which reads its frontmatter as configuration, the module frontmatter and the inventory record, one line-based editor of frontmatter, one editor that sets and removes keys in a marker's frontmatter and leaves every other byte a human wrote as it was, and one detector of conflict markers.
-The compose file is parsed for one fact only, whether the app service declares a healthcheck, which the deploy verb refuses to go without.
-Everything else the verb needs of it, it asks the running container, which is reality rather than a parse.
+The deploy parses the compose file for the images of the stack's apps, which it resolves to their digests, and `plx doctor` for the checks of the stack contract.
+Everything else the deploy needs of it, it asks the running containers, which is reality rather than a parse.
 
 **Rung one of the ladder for the verbs themselves.**
 A published `@plexus-ms/cli` is immutable and provenance-attested ([§ 5 PLX-Delivery](delivery.md)), pinned in a repo's `mise.toml` at the Plexus version, and moved by the pull request in which the repo takes a version ([§ 1 PLX-Updates](updates.md)).
@@ -129,8 +129,8 @@ Three rules keep a CLI a bag of verbs rather than a system:
   A stranded operator copies the printed commands; that is the degradation test, kept.
 - The tool has no configuration file of its own.
   It reads the artifacts that already exist: markers, inventory, `compose.yaml`, module pages, and the templates it bundles.
-- The host side needs bash and docker, and nothing else; that stays true.
-  Every command the deploy verb sends over ssh is a one-liner the dry run prints verbatim, so what reaches a host is readable in the plan, not in a script shipped alongside.
+- Nothing is installed on a host for a deploy; that stays true.
+  The work on the host is the stack playbook's, run from the deployer over SSH ([§ 1 PLX-Platform](platform.md)), so what reaches a host is readable in the collection at the version the repo is on, not in a script shipped alongside.
 
 The dry run of `ship` is the one exception to "a dry run performs no effect": it previews the unreleased templates in scratch clones, performed in every mode because nothing the operator owns changes.
 
@@ -139,7 +139,7 @@ The dry run of `ship` is the one exception to "a dry run performs no effect": it
 
 The command tasks in the infrastructure roles stay Ansible ([PLX-Infrastructure](infrastructure.md)).
 The hook and task stanzas repeated across the upstream repos stay manual sync, because the upstream repos are not consumers of any template.
-A tenant's restore drill scripts and per-app backup hooks are the prototypes of [backups per service](backup.md) and move upstream with that module, not with this one.
+A tenant's restore drill scripts and per-stack backup hooks are the prototypes of [backups per service](backup.md) and move upstream with that module, not with this one.
 
 
 ## § 6 Order of migration

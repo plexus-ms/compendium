@@ -10,7 +10,7 @@ order: 16
 ---
 
 [PLX-Repo](../contracts/repo.md) names six verbs and says nothing about what runs behind them.
-This module is the arrangement behind them for one stack, JS/TS, the first toolchain the standard has specified.
+This module is the arrangement behind them for one ecosystem, JS/TS, the first toolchain the standard has specified.
 A Python or Go repo takes the same repo contract with a toolchain module of its own, when one is written.
 
 

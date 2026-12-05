@@ -14,7 +14,7 @@ It asks three things of a repo, and nothing about what the repo contains: that i
 A JS/TS monorepo, a Python service, an Ansible operations repo and the compendium itself take the same contract with different incantations behind the same names.
 The requirements bind the repo, the authors' side, except where a line names the operating side.
 
-Every other module that binds a repo or an app depends on this one: [PLX-App](app.md) asks for its verbs, [PLX-Delivery](../approaches/delivery.md) calls them, [PLX-Updates](../approaches/updates.md) bumps the pins that live where this contract says facts live.
+Every other module that binds a repo or an app depends on this one: [PLX-App](app.md) asks for its verbs, [PLX-Stack](stack.md) is where its stacks live, [PLX-Delivery](../approaches/delivery.md) calls them, [PLX-Updates](../approaches/updates.md) bumps the pins that live where this contract says facts live.
 
 
 ## § 1 The marker
@@ -23,13 +23,13 @@ Every other module that binds a repo or an app depends on this one: [PLX-App](ap
 
 `plx doctor` checks `PLX-Repo/Marker`.
 
-The marker's format is that of § 1.4 PLX; a repo's marker carries no `profile`, which is an app's.
+The marker's format is that of § 1.4 PLX; a repo's marker carries no `profile`, which is a stack's.
 A repo is bound by this contract by being a repo; the marker does not list the contracts, only the templates the repo is generated from, and the root marker names the Plexus version the repo is on (§ 1.5 PLX).
 
 
 ## § 2 mise and hk
 
-> - `PLX-Repo/Toolchain`: Every repo MUST bootstrap its stack's entry-point tools in `mise.toml`.
+> - `PLX-Repo/Toolchain`: Every repo MUST bootstrap its toolchain's entry-point tools in `mise.toml`.
 > - `PLX-Repo/CanonicalHome`: A fact with an ecosystem-canonical home MUST live in that home and MUST NOT be restated elsewhere.
 > - `PLX-Repo/Hooks`: Every repo MUST wire hk git hooks: a pre-commit hook that is fast and whose steps are the repo's choice, and a pre-push hook that runs `check` and `test`.
 > - `PLX-Repo/HooksDelegate`: Git hooks SHOULD delegate to mise tasks.
@@ -41,11 +41,11 @@ Plexus mandates the language-neutral [mise-en-place](https://mise.jdx.dev/) for 
 Both are required rather than suggested defaults because the contract's whole point is one executable answer to "how do I run you".
 The pipeline calls the verbs and nothing else, a second reader at any Plexus repo types the same six verbs, and a hook that bypasses mise would be a second encoding of the same check.
 
-mise is the front door, not the landlord: it bootstraps the stack's entry point onto the PATH, exports env, wires hooks, and names the verbs, then hands off to the stack's own machinery.
+mise is the front door, not the landlord: it bootstraps the toolchain's entry point onto the PATH, exports env, wires hooks, and names the verbs, then hands off to the ecosystem's own machinery.
 Every fact past the bootstrap lives where its ecosystem natively binds it; mise pins only the facts that have no such home.
-The canonical home matters twice over: it is where a developer of that stack already looks, and it is the API the machine ecosystem reads.
-Update bots, IDEs, and the stack's own tools all consume the canonical files and are blind to a custom scheme.
-The shell is accordingly graph-blind: the task graph belongs to the stack's graph-aware tool, to which the verbs delegate.
+The canonical home matters twice over: it is where a developer of that ecosystem already looks, and it is the API the machine ecosystem reads.
+Update bots, IDEs, and the ecosystem's own tools all consume the canonical files and are blind to a custom scheme.
+The shell is accordingly graph-blind: the task graph belongs to the ecosystem's graph-aware tool, to which the verbs delegate.
 mise knows nothing of a workspace's dependency edges and every ecosystem already has a tool that does (cargo, go, gradle natively; JS/TS via the one [PLX-JS](../approaches/js.md) designates).
 That delegation is one line in one task, which makes it the deliberate swap point: a repo that outgrows its orchestrator changes the line behind the verbs, and nothing above them.
 hk configuration (`hk.pkl`) is likewise a plumbing layer over mise tasks, which is why hooks delegate.
@@ -70,15 +70,15 @@ The verbs live only at the root; a per-app `mise.toml` would be a second encodin
 
 `plx doctor` checks of `PLX-Repo/Verbs` that `dev`, `build`, `check`, `test`, `e2e` and `publish` exist as root mise tasks and that no `verify` is left, not what they run, in which order, or whether they pass.
 
-The verbs are the stack-neutral layer every repo answers, and a stack that has no use for a verb answers it with an empty task that passes, never with a missing verb.
+The verbs are the ecosystem-neutral layer every repo answers, and an ecosystem that has no use for a verb answers it with an empty task that passes, never with a missing verb.
 No verb is required to do work: a repo without tests conforms, and so does one that publishes nothing.
 `PLX-Repo/OperatorBoundary` binds the operating side, not the repo.
-A toolchain module such as [PLX-JS](../approaches/js.md) specifies the incantations behind them for one stack.
+A toolchain module such as [PLX-JS](../approaches/js.md) specifies the incantations behind them for one ecosystem.
 The pipeline ([§ 1 PLX-Delivery](../approaches/delivery.md)) invokes a repo only through these names, so the names are load-bearing and the incantations are not.
-They are deliberately stack-neutral: `check` and `test` subsume what a JS/TS repo answers with biome, tsc and its test runner and a Go repo answers with vet and `go test`.
+They are deliberately ecosystem-neutral: `check` and `test` subsume what a JS/TS repo answers with biome, tsc and its test runner and a Go repo answers with vet and `go test`.
 
 `check`, `test`, `build`, `e2e` and `publish` are an order of gates, each worth running only once the one before it passed.
-The order is kept by the mise tasks and by the pipeline, never by the stack's task graph, which holds only what one task needs of another's output.
+The order is kept by the mise tasks and by the pipeline, never by the ecosystem's task graph, which holds only what one task needs of another's output.
 `test` runs `check` first (`PLX-Repo/VerbSemantics`), so that the one verb answers both of the gates a push asks, and a caller cannot run the tests of code that does not compile; no other verb runs another.
 `e2e` runs its suites against what `build` produced, and run by hand it answers its own gate alone.
 `test` holds every test that needs nothing but the code and the environment it provides, a database among them; it is one tier, with no split into unit and integration tests, and a package may keep finer scripts for its own use.
@@ -96,8 +96,8 @@ Toolchain pinning follows § 2, so setup is `git clone && mise :dev` everywhere.
 
 ## Maintaining
 
-The contract names no stack, and the pressure to let one in is constant: every new incantation looks like it belongs here first.
-The test is whether a repo in a different stack could answer the line unchanged.
+The contract names no ecosystem, and the pressure to let one in is constant: every new incantation looks like it belongs here first.
+The test is whether a repo in a different ecosystem could answer the line unchanged.
 If not, it belongs in a toolchain module.
 
 The marker's frontmatter is read by `plx` (§ 1.4 PLX).

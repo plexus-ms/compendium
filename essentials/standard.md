@@ -43,7 +43,7 @@ Plexus revolves around tenants sharing methodology but never substance:
 - **Seam** — where two sides owned by different people or tools meet: one layer and the next, or the authors of a repo and whatever runs it.
   A seam is named by its two sides and made explicit as exactly one contract (§ 1.3).
 - **Module**, **contract**, **profile**, **approach**, **requirement**, **check**, **maturity** — see § 1.3.
-- **Marker** — the `PLEXUS.md` at the root of every repo and every app: in its frontmatter the unit's configuration (the Plexus version the repo is on, the templates the unit is generated from, the answers to their questions) and the requirements the unit does not meet, in its body the reasons (§ 1.4).
+- **Marker** — the `PLEXUS.md` at the root of every repo, every app and every stack: in its frontmatter the unit's configuration (the Plexus version the repo is on, the templates the unit is generated from, the answers to their questions) and the requirements the unit does not meet, in its body the reasons (§ 1.4).
 - **Plexus version** — the one number Plexus carries: a plain semver tag stamped identically on `tooling` and the compendium; a repo is on the version its root marker names (§ 1.5).
 - **Tooling** and **libraries** — the two ways a primitive reaches a tenant: tooling runs around an app and carries the Plexus version, a library is imported by an app and carries a version of its own (§ 1.5).
 - **Template** — a directory of files and a manifest of their questions, from which `plx` generates a repo or an app and re-syncs it; the template is what does an approach (§ 1.3, § 13.3).
@@ -52,9 +52,14 @@ Plexus revolves around tenants sharing methodology but never substance:
 Tenants usually build and ship software:
 
 - **Repo** — one release cycle and one toolchain inside a tenant bundled in one forge repository ([PLX-Repo](../contracts/repo.md)).
-  A tenant can have any number of **app repos** holding the dev side, and has exactly one **operations repo** holding the ops side, which the tools know as the repo generated from the operations template ([PLX-App](../contracts/app.md)).
-- **App** — one deployable unit satisfying the app contract ([PLX-App](../contracts/app.md)).
-  It lives in an app repo for software the tenant builds, or the operations repo for third-party software the tenant merely operates.
+  A tenant can have any number of **app repos** holding the dev side, and has exactly one **operations repo** holding the ops side, which the tools know as the repo generated from the operations template.
+- **Package** — source under `packages/` of a repo.
+- **App** — a package that runs: it lives under `apps/<app>/`, has exactly one Dockerfile at `apps/<app>/Dockerfile`, and builds exactly one image ([PLX-App](../contracts/app.md)).
+  "App" always means software the tenant builds, and an app belongs to one stack.
+- **Stack** — one compose file of zero or more apps and other services, and the unit of deployment ([PLX-Stack](../contracts/stack.md)).
+  Software the tenant does not build is a stack with zero apps, which pins the images someone else builds.
+- **Environment** — one stack on one host with its full configuration, which is the stack's record in the operations repo ([PLX-Environment](../contracts/environment.md)).
+  Its name, such as `production` or `staging`, is one lowercase word without `-`, and no environment name has a special meaning anywhere in the tooling.
 - **Verb** — a stateless, hand-runnable procedure that does one operational thing, authored portably.
   Ops verbs are commands of `plx`, the published `@plexus-ms/cli` ([PLX-CLI](../approaches/cli.md)); contract verbs are the root mise tasks the repo contract requires.
 - **Mount** — the thin, disposable glue binding a verb or role to an event or state source it does not own: a workflow wrapper on forge events, a tenant playbook on an inventory, a systemd timer on the clock.
@@ -63,10 +68,10 @@ Tenants usually build and ship software:
 IT operations is a layered concern. We are adopting the commonly used language of on-premises, IaaS, PaaS, and SaaS:
 
 - **App/Software layer** — on top of the platform layer, the software a tenant provides as a service and the data it holds.
-  These are the apps the tenant builds in its app repos and the third-party apps it merely operates from its operations repo, each meeting the app contract ([PLX-App](../contracts/app.md)).
+  These are the stacks of a tenant's repos, of the apps the tenant builds and of the software it runs without building, each stack meeting the stack contract ([PLX-Stack](../contracts/stack.md)) and each app the app contract ([PLX-App](../contracts/app.md)).
   It is the equivalent of a tenant being its own SaaS provider, and it is the dev side: everything from the domain core up to the seam where the platform provides the surroundings.
-- **Platform layer** — what makes any existing production host run a tenant's app and provide it as a service: the host baseline, the container engine and proxy, ingress, environment and secrets delivery, applied by the operations repo's playbooks ([PLX-Platform](../approaches/platform.md)).
-  It is the equivalent of a tenant being its own PaaS provider, running the layer between the infrastructure below and the apps above.
+- **Platform layer** — what makes any existing production host run a tenant's stacks and provide them as a service: the host baseline, the container engine and proxy, ingress, environment and secrets delivery, applied by the operations repo's playbooks ([PLX-Platform](../approaches/platform.md)).
+  It is the equivalent of a tenant being its own PaaS provider, running the layer between the infrastructure below and the stacks above.
 - **Infrastructure layer** — underneath the platform layer, this is what makes a tenant's hosts exist, reachable, and restorable.
   The hosts are bought from a provider as IaaS (virtualized cloud instances etc.), or built by the tenant on bare metal of its own (on-premises or bare metal rented from a provider, [PLX-Infrastructure](../approaches/infrastructure.md)).
 
@@ -80,10 +85,10 @@ The modules' kind divides them into `contracts/` and `approaches/`.
 
 - A **contract** is the interface at a seam: what the two sides owe each other, so that either side can be replaced without the other noticing.
   It consists of named requirements (below), each saying which side it binds.
-  Contracts are opinionated interfaces, not tool-neutral ones: the repo contract names mise, the app contract names compose, the host contract names Debian.
-  A unit is bound by a contract by being what the contract binds: every repo by the repo contract, every app by the app contract, every tenant by the tenancy contract; no file lists them.
+  Contracts are opinionated interfaces, not tool-neutral ones: the repo contract names mise, the stack contract names compose, the host contract names Debian.
+  A unit is bound by a contract by being what the contract binds: every repo by the repo contract, every app by the app contract, every stack by the stack contract, every tenant by the tenancy contract; no file lists them.
   See the [contracts index](../contracts/index.md) for the table of all seams.
-- A **profile** is a named variant of a contract, and a unit takes exactly one of its contract's profiles: an app is `stateless` or `stateful` ([PLX-App](../contracts/app.md)).
+- A **profile** is a named variant of a contract, and a unit takes exactly one of its contract's profiles: a stack is `stateless` or `stateful` ([PLX-Stack](../contracts/stack.md)).
   A profile is a part of its contract's page, with requirements named under it, and the unit states its profile in its marker (§ 1.4).
 - An **approach** is one way to live on one side of a seam: to provide a contract, to consume it, or to do a side's own job; every module that is not a contract is one.
   It consists of a page that says why and a template that does it, with the tooling the template pins.
@@ -106,7 +111,7 @@ A name has the form `<module>[/<profile>]/<name>`: the module's code, the profil
 A requirement is cited by its name, in code and in prose; section numbers cite the prose around it.
 
 A **check** is a test that `plx doctor` runs in a repo for one requirement (§ 13.4).
-Only a requirement on the side of the unit that runs it, the repo or the app, can have one; a requirement that binds the platform, the deployer, an operator or an organisation has none.
+Only a requirement on the side of the unit that runs it, the repo, an app or a stack, can have one; a requirement that binds the platform, the deployer, an operator or an organisation has none.
 Below each block of requirements, the page names those that have a check, and says what the check covers where it covers only part of its requirement; a requirement the page does not name there has no check.
 
 In an approach, what the template does is prose, since the template is how the approach is done.
@@ -142,17 +147,15 @@ The extractor treats that section as prose.
 
 ### § 1.4 The marker
 
-Every repo and every app carries a `PLEXUS.md` marker at its root (`PLX-Repo/Marker`, `PLX-App/Marker`):
+Every repo and every app carries a `PLEXUS.md` marker at its root, and every stack one in its directory (`PLX-Repo/Marker`, `PLX-App/Marker`, `PLX-Stack/Marker`); a stack's, `stack/PLEXUS.md`, reads:
 
 ```markdown
 ---
-templates: [app-nextjs]
 deviations: [PLX-Stack/Stateful/MigrateService]
-name: shop
 profile: stateful
 ---
 
-- Free-form prose: what this app is, how to find your way.
+- Free-form prose: what this stack is, how to find your way.
 - `PLX-Stack/Stateful/MigrateService`: the image migrates its own schema on startup and offers no separate migrate step.
 ```
 
@@ -160,8 +163,8 @@ The frontmatter is the unit's configuration, one flat map, and three of its keys
 `version` is the Plexus version the repo is on (§ 1.5), and only the repo's root marker carries it: every marker of a repo is rendered at that one version.
 `templates` lists by name the templates the unit is generated from, and so the approaches it takes (§ 1.3).
 `deviations` lists by name the requirements the unit does not meet, and the body gives the reason for each, one bullet per deviation; otherwise the body is free-form prose for humans.
-Every other key is an answer, to a question of a listed template or for a value a listed template reads: `profile`, an app's profile, `stateless` or `stateful`, is one, and `ci_strategy`, where a repo's CI jobs run ([§ 8 PLX-Delivery](../approaches/delivery.md)), another.
-A marker that lists no template is valid, and a third-party app's states its `profile` all the same.
+Every other key is an answer, to a question of a listed template or for a value a listed template reads: `profile`, a stack's profile, `stateless` or `stateful`, is one, and `ci_strategy`, where a repo's CI jobs run ([§ 8 PLX-Delivery](../approaches/delivery.md)), another.
+A marker that lists no template is valid, and a stack's states its `profile` all the same.
 A nested marker's answers are the root marker's plus its own, and a key stands in one of the two only.
 Machine checks read only the frontmatter.
 
@@ -172,8 +175,8 @@ It removes no other key, and leaves every other entry of the frontmatter and the
 `version` is written by `plx new` at birth and by `plx update` afterwards, never by hand.
 `deviations` and the body are the human's alone.
 
-What a unit follows is not listed: a repo is bound by the repo contract and an app by the app contract by being one (§ 1.3); what the marker lists is the templates, and so the approaches, it takes.
-An app is on its repo's Plexus version.
+What a unit follows is not listed: a repo is bound by the repo contract, an app by the app contract and a stack by the stack contract by being one (§ 1.3); what the marker lists is the templates, and so the approaches, it takes.
+An app and a stack are on their repo's Plexus version.
 
 ### § 1.5 Versioning
 
@@ -354,7 +357,7 @@ Moving tenants off shared metal can be triggered by a customer with real data-pr
 
 Where the standard picks a vendor today it does so inside a module, as a suggested pragmatic default chosen by the maintainers, which a tenant can substitute by recording the deviation.
 
-A more holistic view on cost and vendor choice across the whole stack may follow in the future, but tenants will have vastly different needs and budgets.
+A more holistic view on cost and vendor choice across every layer may follow in the future, but tenants will have vastly different needs and budgets.
 
 
 ## § 3 Shared services
@@ -408,9 +411,9 @@ Deploying is no verb of a repo but a command of `plx`, the same for every repo (
 
 ### § 4.2 Toolchains
 
-The incantations behind the verbs, one module per stack.
+The incantations behind the verbs, one module per ecosystem.
 JS/TS is specified: pnpm workspace plus Turborepo, node pinned once, dev tools as devDependencies, Biome ([PLX-JS](../approaches/js.md)).
-Other stacks take the repo contract with a toolchain module still to be written.
+Other ecosystems take the repo contract with a toolchain module still to be written.
 
 More toolchain modules may follow in the future.
 
@@ -793,7 +796,7 @@ A repo takes a version by the step of its number and its own schedule, and rests
 
 ### § 13.4 The repo's checks
 
-`plx doctor` is a hand-runnable verb run in a repo: it runs the checks of the requirements that bind the repo and its apps (§ 1.3) and prints each that fails; it fixes nothing.
+`plx doctor` is a hand-runnable verb run in a repo: it runs the checks of the requirements that bind the repo, its apps and its stacks (§ 1.3) and prints each that fails; it fixes nothing.
 Beside the checks it reports every tracked file that holds a conflict marker as a failure; that belongs to no requirement, and no deviation silences it ([§ 3 PLX-Updates](../approaches/updates.md)).
 It needs no compendium checkout: the checks travel with the `plx` the repo pins, so a repo is checked against the version it is on.
 Which version that is, the root marker names, and the `plx` pin with it (§ 1.5); whether to take a newer one is § 13.3's question, not a finding of the checks.

@@ -78,7 +78,7 @@ The Dockerfile is the app's one file about its image, in the app's directory bes
 The image is what `build` left, and nothing else: the app is built by the verb, and `publish` makes the image from the output after `e2e` has tested the build ([§ 4 PLX-Delivery](../approaches/delivery.md)).
 Every app's image is made one way, whatever its toolchain, which is why every app is a workspace package: the image's key, `<hash>`, is Turbo's hash of the app's `build` task, and a directory with no `package.json` has no such task.
 Git ignores the build output so that the output is no input of the hash the image is keyed by.
-A Dockerfile that does not build keeps what *build* means in one place, the task graph, and leaves the image nothing to decide; installing what the image needs at run time, such as a system library, stays allowed.
+A Dockerfile that does not build keeps what *build* means in one place, the task graph, and leaves the image nothing to decide; installing what the image needs at run time, such as a system library, is allowed.
 Its `build` leaves one directory that runs as it is, the server with everything the image runs in place, the files the one-shot services such as `migrate` need among them.
 Because the build runs outside Docker, its output carries the native modules of the machine that built it, so an image is made only from an output built on the platform the image is published for.
 By hand that is `build`, then `docker build` with the app's directory as its context, on a Linux x64 machine for the deploy hosts' amd64, or `publish`, which does both.

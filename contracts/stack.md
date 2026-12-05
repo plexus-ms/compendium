@@ -170,9 +170,16 @@ The reserved vocabulary is small, and each name has one provider:
 | `COMPOSE_PROJECT_NAME` | platform playbook, `<stack>-<environment>` (§ 6) | playbook run | `.env`, read implicitly |
 | `PLEXUS_LOOPBACK_PORT` | platform playbook, from the stack's record | playbook run | `.env`, read implicitly |
 | `PLEXUS_TAG` | the deployer, the commit it deploys | deploy | resolved with each app's image name to the image's digest, which the rendered file pins in its place |
+| `PLEXUS_COMMIT_SHA` | deploy verb, the commit it deploys | deploy | pinned into the compose file, where it uses the placeholder |
 
 The one asymmetry is ownership: the port has a file with an owner on the host, the tag does not; it is the release itself, known only at deploy time.
 Pinning the digest in place of the tag makes the file on the host the complete run shape: a human, the rotation handler, and the deploy all run a bare `docker compose up -d`, and compose finds everything it needs in the directory.
+
+The last is optional on both sides: it says which commit a deployment was started from, in full.
+A service that wants it passes it on in the stack's compose file, `PLEXUS_COMMIT_SHA: ${PLEXUS_COMMIT_SHA:-}`, and finds it empty where nothing hands it over, as in development.
+A compose file without the placeholder is deployed as it is.
+The commit is never built into an image, since one image serves every environment.
+A service that takes it is re-created by every deploy, since its configuration changes with every commit.
 
 
 ## § 4 One HTTP port

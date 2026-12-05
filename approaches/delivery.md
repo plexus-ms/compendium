@@ -202,7 +202,8 @@ Its behaviour is documented here rather than required; the contracts it serves a
 
 The deploy is `plx deploy` ([PLX-CLI](cli.md)), and the work on a host is the stack playbook's, which ships in the collection `plexus.platform` ([§ 1 PLX-Platform](platform.md)).
 `plx deploy` finds the stacks of the checkout that have a record in the environment it deploys, and resolves the image of each app for the commit, the one `PLX-App/ImageName` names, to its digest.
-It renders each stack's `compose.yaml` from the checkout, with each app's image pinned by its digest in place of `${PLEXUS_TAG}` (`PLX-Stack/ImageRef`), and hands the rendered file to the stack playbook, once per stack, all at once.
+It renders each stack's `compose.yaml` from the checkout, with each app's image pinned by its digest in place of `${PLEXUS_TAG}` (`PLX-Stack/ImageRef`), and the commit in place of `${PLEXUS_COMMIT_SHA}` where the file uses the placeholder ([§ 3 PLX-Stack](../contracts/stack.md)), so that a deployment is known by the commit it was deployed from.
+It hands the rendered file to the stack playbook, once per stack, all at once.
 The stack playbook runs where `plx deploy` runs, a CI job or a person's machine, against the one host the stack's record names, as the deploy user and without privilege escalation, and is never installed on a host.
 It writes the rendered file into the environment's directory, `/opt/stacks/<stack>-<environment>/`, pulls, runs `migrate` where the file declares it, brings the stack up, and waits for every service that declares a healthcheck to report `healthy`.
 On failure it restores the previous `compose.yaml` and brings the stack up again; `.env` and `.env.secret` are the platform playbook's, which the deploy never writes ([§ 3 PLX-Platform](platform.md)).

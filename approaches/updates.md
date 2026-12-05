@@ -42,7 +42,7 @@ Anything that can live behind a stable interface propagates as a versioned depen
 Fix once → bump version → a PR in every consumer repo.
 Every pin has exactly one writer.
 The pins that name the Plexus version (the `plx` and `plx-ci` pins, the versions of both, and of the collection, that a job `deploy` installs itself, the collection pins, and the module ref of the operations repo's `ci/`) are written with each version, all in one pull request per consumer.
-Cutting a version writes no workflow ref: what a rendered workflow pins is the `plx` and `plx-ci` its job `deploy` installs, and the one workflow of `tooling` a repo calls, the sweep's ([§ 8 PLX-Delivery](delivery.md)), is named at the version the repo takes (§ 3).
+Cutting a version writes no workflow ref: what a rendered workflow pins is the `plx`, `plx-ci` and collection its job `deploy` installs, and Ansible at a major the template states, and the one workflow of `tooling` a repo calls, the sweep's ([§ 8 PLX-Delivery](delivery.md)), is named at the version the repo takes (§ 3).
 The update bot proposes every other pin and never those, and a template states no other version at all, only the majors its own files rely on (§ 3).
 A pin written with a version lives in a file the template owns.
 The initiative's libraries are not such pins: they carry versions of their own (§ 1.5 PLX), and the bot moves them like any dependency (§ 2).

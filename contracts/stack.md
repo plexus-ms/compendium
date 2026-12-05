@@ -85,7 +85,7 @@ One shared variable, `${PLEXUS_TAG}`, tags every app's image, and the deployer r
 `${PLEXUS_TAG:?set by the deploy}` is the recommended spelling: standard compose interpolation, and anyone running the unrendered file gets that message instead of a silent empty tag.
 An image the tenant does not build is pinned in the file, by a tag or a digest, and moves only by a commit.
 
-`compose.dev.yaml`, which a stack's directory may hold, is the services a developer needs locally, a database or a mail catcher, and is what `dev` runs with Compose.
+`compose.dev.yaml`, which a stack's directory may hold, is the services a developer needs locally, a database or a mail catcher, and is what a developer runs with Compose.
 Nothing that deploys reads it, and the compose file is not what a developer runs: it names images by a tag only a deploy sets, and the environment files only the platform writes.
 
 A compose file of a stack with one app, a worker on the same image, a database and its migration:
@@ -159,7 +159,7 @@ Software the tenant does not build fits without a second mechanism: its stack li
 `plx doctor` checks `PLX-Stack/EnvFileLoad` on the service that publishes the loopback port and on every service that runs the image of one of the stack's apps, and of `PLX-Stack/NoCommittedValues` that the repo tracks no `.env` and no `.env.secret`.
 
 The seam is "the platform hands the stack an environment", and nothing more is said about it.
-What a service reads is recorded in its code or its image's documentation; what the platform provides is recorded on the platform side, one record per stack and environment ([§ 3 PLX-Platform](../approaches/platform.md), [PLX-Secrets](../approaches/secrets.md)).
+What a service reads is recorded in its code or its image's documentation; what the platform provides is recorded on the platform side, one record per stack and environment, named after the stack, in the tenant's operations repo ([§ 3 PLX-Platform](../approaches/platform.md), [PLX-Secrets](../approaches/secrets.md)).
 No file in between declares or validates the variables: whether an app checks its environment at startup is its interior.
 A process that cannot start never turns healthy, and the deploy restores the previous files as for any other bad release (§ 7).
 
@@ -240,7 +240,7 @@ Rendering it with each app's image resolved to its digest means the compose file
 
 > - `PLX-Stack/Deploy`: The deployer MUST run a stack's `migrate` service, where its compose file declares one, before bringing the stack up, MUST wait for every service that declares a healthcheck to report healthy, and on failure MUST restore every file of the environment's directory it replaced to its previous content, together, and bring the stack up again.
 
-The deploy pulls, migrates, brings the stack up and lets Compose decide per container what to re-create, since every image is pinned by digest and the environment files are the platform's.
+The deploy pulls, migrates and brings the stack up, and Compose decides per container what to re-create: a container whose image digest and environment did not change keeps running.
 A failure before `up`, a pull or a migrate, leaves the running containers as they were.
 A first deploy has nothing to restore, and fails loudly when a service does not turn healthy.
 The deploy removes nothing: an environment taken off a host is removed by hand.

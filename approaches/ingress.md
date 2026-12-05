@@ -10,7 +10,7 @@ consumes: [PLX-Stack]
 order: 21
 ---
 
-A reverse proxy per VM terminates TLS and maps domains to app ports.
+A reverse proxy per VM terminates TLS and maps domains to the stacks' loopback ports.
 This module is how a tenant tells the platform which stack answers under which name, and how that one fact reaches both the proxy and the stack's compose interpolation ([§ 4 PLX-Stack](../contracts/stack.md)) without being stated twice.
 
 
@@ -21,7 +21,7 @@ This module is how a tenant tells the platform which stack answers under which n
 
 The proxy routes each environment's public host (`apps[].host`) to its loopback port (`apps[].loopback_port`) on the same VM, both read from the stack's record ([§ 3 PLX-Platform](platform.md)) and stated nowhere else.
 The playbook fails on a duplicate loopback port per VM.
-Because host→port→app is one line in the operations repo's inventory, per-VM port uniqueness is checkable in a single file instead of being coordination state scattered across app repos.
+Because host→port→stack is one line in the operations repo's inventory, per-VM port uniqueness is checkable in a single file instead of being coordination state scattered across app repos.
 The platform playbook renders the proxy's routes from that record, and the same record puts the port into the environment's `.env` (§ 3 PLX-Platform), which is how one fact reaches both the proxy and the stack's compose interpolation without being stated twice.
 
 Stacks sharing a host are told apart by path prefix, and stripping it on the way in is what the stack contract promises the stack (`PLX-Stack/PathPrefix`).
@@ -34,7 +34,7 @@ The reverse proxy is Caddy, and the platform playbook writes the host's routes i
 A host runs one tenant's stacks and nothing else ([§ 4 PLX-Tenancy](../contracts/tenancy.md)), so there is no second writer to keep apart.
 What sits in front of the VM is a host-level fact, set once in the root config.
 A layer-4 ingress that routes by SNI may announce the real peer with the PROXY protocol, and a CDN's forwarded client address is believed only from that CDN's published ranges.
-The app thus sees the actual client, and nothing bypassing the proxy can forge it.
+A stack thus sees the actual client, and nothing bypassing the proxy can forge it.
 
 The proxy also refuses `/healthz` from outside, for every stack, and the fence is the same everywhere: the inventory has no record field for it and no per-stack exception.
 It is defence in depth: many services answer their healthcheck on that conventional path, and such a route often probes a database, which is nothing to expose.

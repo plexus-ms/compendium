@@ -59,7 +59,8 @@ Tenants usually build and ship software:
 - **Stack** — one compose file of zero or more apps and other services, and the unit of deployment ([PLX-Stack](../contracts/stack.md)).
   Software the tenant does not build is a stack with zero apps, which pins the images someone else builds.
 - **Environment** — one stack on one host with its full configuration, which is the stack's record in the operations repo ([PLX-Environment](../contracts/environment.md)).
-  Its name, such as `production` or `staging`, is one lowercase word without `-`, and no environment name has a special meaning anywhere in the tooling.
+  Its name, such as `production` or `staging`, is one lowercase word without `-`; a stack and its host treat every environment alike, and no name is special to them.
+  Which branch deploys to which environment is said in [§ 3 PLX-Delivery](../approaches/delivery.md).
 - **Verb** — a stateless, hand-runnable procedure that does one operational thing, authored portably.
   Ops verbs are commands of `plx`, the published `@plexus-ms/cli` ([PLX-CLI](../approaches/cli.md)); contract verbs are the root mise tasks the repo contract requires.
 - **Mount** — the thin, disposable glue binding a verb or role to an event or state source it does not own: a workflow wrapper on forge events, a tenant playbook on an inventory, a systemd timer on the clock.

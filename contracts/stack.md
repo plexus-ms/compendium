@@ -13,10 +13,11 @@ The stack contract is the seam between a stack and the host the platform prepare
 A **stack** is one compose file of zero or more apps and other services, and it is the unit of deployment: what is deployed, rolled back and given an environment is always a whole stack.
 An **app** is a package that runs, with one Dockerfile and one image ([PLX-App](app.md)); a stack names its apps by their images and runs them beside whatever else it needs, a database, a worker, an image the tenant does not build.
 Software the tenant does not build is a stack with zero apps: its compose file pins images someone else builds, and nothing else sets it apart.
-An **environment** is one stack on one host with its full configuration; its name, such as `production` or `staging`, is one lowercase word without `-`, and no name means anything special to the tooling.
+An **environment** is one stack on one host with its full configuration; its name, such as `production` or `staging`, is one lowercase word without `-` (§ 1.2 PLX).
 
 On one side are the stack's authors, who write its compose file and its marker in its repo.
-On the other side are the platform, which prepares the host and hands each environment its values, and the deployer, which brings the stack onto the host: `plx deploy`, run by a CI job or by a person, which runs the stack playbook ([§ 6 PLX-Delivery](../approaches/delivery.md)).
+On the other side are the platform, which prepares the host and hands each environment its values, and the deployer, which brings the stack onto the host: `plx deploy`, run by a CI job or by a person, which renders the stack's compose file and runs the stack playbook ([§ 6 PLX-Delivery](../approaches/delivery.md)).
+The **stack playbook** is the Ansible playbook of the collection `plexus.platform` that deploys one environment of one stack: run from the deployer against the environment's host, it writes the rendered compose file into the environment's directory and brings the stack up there ([§ 1 PLX-Platform](../approaches/platform.md)).
 Each requirement says which side it binds; most bind the stack.
 
 What the contract deliberately does **not** mention: databases, ORMs, frameworks, or anything interior.
@@ -162,6 +163,7 @@ Software the tenant does not build fits without a second mechanism: its stack li
 
 The seam is "the platform hands the stack an environment", and nothing more is said about it.
 What a service reads is recorded in its code or its image's documentation; what the platform provides is recorded on the platform side, one record per stack and environment, named after the stack, in the tenant's operations repo ([§ 3 PLX-Platform](../approaches/platform.md), [PLX-Secrets](../approaches/secrets.md)).
+The **stack's record** is an entry of that repo's inventory which names the stack, its environment and its host, the public host and the loopback port, and carries the environment's values and the `op://` pointers of its secrets ([PLX-Environment](environment.md)).
 No file in between declares or validates the variables: whether an app checks its environment at startup is its interior.
 A process that cannot start never turns healthy, and the deploy restores the previous files as for any other bad release (§ 7).
 
@@ -233,7 +235,7 @@ Transient dependency blips are the waiting deploy's problem, and handled there.
 > - `PLX-Stack/HostDirectory`: The platform MUST lay out each environment of a stack in a directory of its own, `/opt/stacks/<stack>-<environment>/` on the environment's host, and the deployer MUST run the environment there as the Compose project `<stack>-<environment>`.
 > - `PLX-Stack/ComposeDelivery`: The deployer MUST render the stack's compose file from the invoking checkout of the stack's source repo at deploy time, with the image of every app pinned by digest, and hand it to the stack playbook, which writes it into the environment's directory, and the platform playbook MUST NOT copy it.
 
-The environment is part of the name for every environment, `production` included, so that one rule names every directory and no environment name is special.
+The environment is part of the name for every environment, `production` included, so that one rule names every directory.
 Since an environment's name holds no `-`, a directory's name splits into stack and environment at its last `-`.
 Container, network and volume names derive from the Compose project name, and naming the project after the directory keeps them the same wherever compose is invoked from.
 Neither the directory nor the project name carries the tenant's slug, since two tenants never share a host ([§ 4 PLX-Tenancy](tenancy.md)).

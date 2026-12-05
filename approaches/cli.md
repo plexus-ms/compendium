@@ -125,7 +125,7 @@ The engine runs on the Node that runs `plx`, with git for the merge of a file, s
 The manifesto's objection to control planes applies to a tool of one's own.
 Three rules keep a CLI a bag of verbs rather than a system:
 
-- Every subcommand is stateless and hand-runnable, and `--dry-run` prints the exact commands it would run, the stack playbook's invocation among them.
+- Every subcommand is stateless and hand-runnable, and `--dry-run` prints the exact shell and ssh it would run.
   A stranded operator copies the printed commands; that is the degradation test, kept.
 - The tool has no configuration file of its own.
   It reads the artifacts that already exist: markers, inventory, `compose.yaml`, module pages, and the templates it bundles.

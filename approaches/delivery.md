@@ -240,7 +240,7 @@ The operations repo's job `deploy` runs `plx deploy --environment production` in
 Either deploys the stacks all at once; each stack's narration is printed as one block, and the run ends with one line per stack, `✓` or `✗`, and fails if any stack failed.
 One stack's failure stops no other's deploy; a stack without a record is named in one line and deployed nowhere, and one whose record sits in an inventory file without a `plexus_deploy_target` fails the run, since a silent omission would report a deploy that never ran.
 Hand-run, it is `plx deploy --environment <name> --inventory <path>` in an app repo's checkout, or `plx deploy --environment <name>` in the operations repo.
-`plx -n deploy …` prints what it would run, and the stack playbook runs from a person's machine as it does from CI, which is what makes a forge-less deploy possible.
+`plx -n deploy …` prints every ssh line it would run, which is what makes a forge-less deploy possible, with or without the tool.
 The deploy host is substance: the inventory record's `plexus_deploy_target` ([PLX-Environment](../contracts/environment.md)).
 It is reached over the tenant's overlay network or a public forward, whichever the tenant's platform provides (§ 8).
 

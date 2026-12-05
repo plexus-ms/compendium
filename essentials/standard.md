@@ -259,8 +259,8 @@ The repos that ship the methodology:
 The templates in `tooling`, from which `plx new` generates a unit and by which `plx update` re-syncs it:
 
 - `repo-turbo`, a tenant app repo: a Turborepo monorepo with `apps/` consuming the packages, or with `publishes_packages` a package repo.
-- `app-nextjs`, a Next.js app inside an app repo: contract-verb scripts, Dockerfile, `compose.yaml` with the contract labels.
-- `repo-operations`, a tenant's operations repo: a thin playbook mounting the platform layer's collection and, on request, one mounting the infrastructure layer's, the Terraform root `ci/` with its task `ci-hosts` for a tenant whose CI runs on runner hosts of its own, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, the `apps/` directory and workflow for third-party apps.
+- `app-nextjs`, a Next.js app inside an app repo: contract-verb scripts and its Dockerfile, and its services in the compose file of its stack with the contract labels.
+- `repo-operations`, a tenant's operations repo: a thin playbook mounting the platform layer's collection and, on request, one mounting the infrastructure layer's, the Terraform root `ci/` with its task `ci-hosts` for a tenant whose CI runs on runner hosts of its own, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, and the stacks of the software the tenant runs without building it with the workflow that deploys them.
 - `e2e-playwright`, an app's end-to-end suite inside an app repo: a workspace package at `e2e/<app>` that starts the app's build output and runs its specs with Playwright ([§ 3 PLX-JS](../approaches/js.md)).
 - `updates`, beside either repo template: the update bot's configuration and the workflow that runs `plx update` ([PLX-Updates](../approaches/updates.md)).
 
@@ -371,7 +371,7 @@ The platform's host baseline gives each human admin a personal account with key-
 
 The forge org governs code access ([§ 3 PLX-Tenancy](../contracts/tenancy.md)).
 
-Identity providers for the organisation's people and apps are operated as third-party apps today and have no dedicated module.
+Identity providers for the organisation's people and apps are run as stacks of software the tenant does not build, and have no dedicated module.
 
 More approaches to identity and access may follow in the future.
 
@@ -387,7 +387,7 @@ More approaches to secrets management and more services may follow in the future
 
 Not covered yet.
 
-A public host is deployment substance bound to an app in the tenant's inventory ([PLX-Ingress](../approaches/ingress.md)); how the DNS zone itself is held, delegated, and changed is still to be decided.
+A public host is deployment substance bound to a stack's environment in the tenant's inventory ([PLX-Ingress](../approaches/ingress.md)); how the DNS zone itself is held, delegated, and changed is still to be decided.
 
 Approaches on DNS and domain management with a focus on bringing DNS state into Git and managing it IaC-style will follow in the future.
 
@@ -514,14 +514,14 @@ Revisited when a second tenant runs the environment record, which is also when P
 
 ### § 6.2 Deployment and promotion
 
-The app is the unit of deployment, the repo the unit of promotion: a merge builds exactly the apps whose sources changed and restarts only those whose image or compose file changed, and promotion is the whole repo, never selective.
+The stack is the unit of deployment, the repo the unit of promotion: a merge builds exactly the apps whose sources changed, deploys every stack of the repo, and restarts only the services whose image or configuration changed, and promotion is the whole repo, never selective.
 [§ 3 PLX-Delivery](../approaches/delivery.md).
 
 ### § 6.3 Verbs, workflows and the pipeline
 
 Two jobs: `repo` runs the repo's verbs `test`, `build`, `e2e` and `publish` in one checkout, in that order, and `deploy` runs the deploy verb, a command of `plx`.
 A workflow is the occasion that mounts them, and an app repo has three, `on_commit`, `on_pr` and `on_push`: `test` on every commit, through `e2e` on every pull request, through `publish` and then `deploy` on the environment branches.
-Every repo's workflows are rendered in full by its templates, and Turbo decides inside the job what runs and what is replayed; an operations repo deploys its third-party apps in one job `deploy` as well.
+Every repo's workflows are rendered in full by its templates, and Turbo decides inside the job what runs and what is replayed; an operations repo deploys its stacks in one job `deploy` as well.
 An app's image is a copy of its build output, made after `e2e` has passed and once per content, keyed by the hash of its build, and deployed from the registry on promotion; that it was tested follows from the order of the steps.
 Turbo's remote caches replay a task whose inputs did not change: a shared one for `check` and `test` that development machines write as well, and a trusted one for `build` and `e2e` that only CI writes.
 The forge holds the runs and schedules the jobs, so no tenant operates a CI control plane; a tenant may operate the machines the jobs run on.
@@ -530,9 +530,9 @@ Where the jobs run, the forge's runners or slots on runner hosts of the tenant's
 
 ### § 6.4 Deploy semantics
 
-Render the compose file with the image pinned, pull, migrate, swap, up, wait for the healthcheck, roll back on failure, store nothing.
+`plx deploy` resolves every app's image to its digest and runs the stack playbook once per stack, which renders the compose file with the digests pinned, pulls, migrates, brings the stack up, waits for every healthcheck, restores the previous compose file on failure, and stores nothing.
 Nothing starts an image before its staging deploy, so the deploy's healthcheck and rollback are the image's first check.
-[§ 6 PLX-Delivery](../approaches/delivery.md), prose, since the tooling does it, with the fence around the verb.
+[§ 6 PLX-Delivery](../approaches/delivery.md), prose, since the tooling does it, with the fence around the verb; what the deployer owes a stack is [§§ 6 and 7 PLX-Stack](../contracts/stack.md).
 
 ### § 6.5 Failed deploys and recovery
 
@@ -557,16 +557,16 @@ It would be a workflow change, a per-platform matrix on native runners plus a ma
 
 Not covered yet.
 
-A single staging per app covers most of the value.
+A single staging per stack covers most of the value.
 Deferred: environments per pull request, revisited when a product has real customers.
 
 ### § 6.9 Zero-downtime deploys
 
 Not covered yet.
 
-The deploy verb re-creates containers in place and accepts seconds of downtime per deploy ([§ 6 PLX-Delivery](../approaches/delivery.md)).
+The deploy re-creates in place the containers whose image or configuration changed, and accepts seconds of downtime for each ([§ 6 PLX-Delivery](../approaches/delivery.md)).
 
-Deferred: blue-green or rolling deploys, revisited when an app has traffic for which a blink is a real cost; whatever the answer, it stays a verb, not a reconciler.
+Deferred: blue-green or rolling deploys, revisited when a stack has traffic for which a blink is a real cost; whatever the answer, it stays a verb, not a reconciler.
 
 ### § 6.10 Display versions
 
@@ -590,10 +590,10 @@ Packages and system activity record, personal admins, unattended security upgrad
 
 ### § 7.3 Ingress
 
-The proxy's routes are rendered from the app record, public host to loopback port; the proxy is the substitutable piece, and it refuses `/healthz` from outside for every app.
+The proxy's routes are rendered from the stack record, public host to loopback port; the proxy is the substitutable piece, and it refuses `/healthz` from outside for every stack.
 [PLX-Ingress](../approaches/ingress.md).
 
-### § 7.4 App environment and secrets delivery
+### § 7.4 Environment and secrets delivery
 
 Git holds `op://` pointers, the platform playbook resolves them into `.env.secret` on the host and re-creates the containers whose environment changed; the deploy verb never touches a secret.
 [PLX-Secrets](../approaches/secrets.md).
@@ -608,10 +608,10 @@ A [note](../approaches/scheduling.md) until the mechanism ships.
 Unattended security upgrades on, every other host change a supervised act, until patch drift is visible enough for an honest policy.
 A [note](../approaches/host-lifecycle.md) until a policy exists that a role enforces.
 
-### § 7.7 App record and lifecycle
+### § 7.7 Stack record and lifecycle
 
-One inventory record per app and environment binds name, source repo, host, loopback port, and values.
-The platform playbook lays out the deployment's directory under the deploy root, writes `.env` from the record, and pulls and starts what the deploy verb has placed.
+One inventory record per stack and environment binds the stack's name, source repo, host, loopback port, and values.
+The platform playbook lays out the environment's directory, `/opt/stacks/<stack>-<environment>/`, writes `.env` from the record, and pulls and starts what the stack playbook has placed; the stack playbook ships in the same collection, and the deployer runs it.
 [§ 3 PLX-Platform](../approaches/platform.md).
 The record is also what a deploy reads to find its target, which makes it a contract between the deployer and the platform: [PLX-Environment](../contracts/environment.md), at candidate maturity.
 
@@ -680,7 +680,7 @@ Immutable, provenance-attested packages, movable tags named as the accepted edge
 ### § 10.3 Network isolation
 
 Not covered beyond tenancy.
-Tenants are separated by hypervisor and never share a VM ([§ 4 PLX-Tenancy](../contracts/tenancy.md)); apps publish to loopback only and reach the world through the proxy ([`PLX-Stack/LoopbackPort`](../contracts/stack.md)); isolation between guests of one hypervisor is still to be written.
+Tenants are separated by hypervisor and never share a VM ([§ 4 PLX-Tenancy](../contracts/tenancy.md)); stacks publish to loopback only and reach the world through the proxy ([`PLX-Stack/LoopbackPort`](../contracts/stack.md)); isolation between guests of one hypervisor is still to be written.
 
 ### § 10.4 Vulnerabilities
 
@@ -714,12 +714,12 @@ Stated in the [backups note](../approaches/backup.md); the tenant running whole-
 ### § 11.4 Disaster recovery
 
 Not covered yet.
-A stateless app is reconstructable from git and the registry; a host from the playbooks; data from § 11.1 or § 11.2; what the ordered procedure for a whole tenant looks like is still to be written.
+A stateless stack is reconstructable from git and the registry; a host from the playbooks; data from § 11.1 or § 11.2; what the ordered procedure for a whole tenant looks like is still to be written.
 
 ### § 11.5 Operating databases
 
 Not covered yet.
-The stateful profile defaults to one database container per app that dies with it ([`PLX-Stack/Stateful/OwnDatabase`](../contracts/stack.md)); upgrades of the engine, tuning, and when a shared instance is warranted are still to be written.
+The stateful profile defaults to one database container per stack that dies with it ([`PLX-Stack/Stateful/OwnDatabase`](../contracts/stack.md)); upgrades of the engine, tuning, and when a shared instance is warranted are still to be written.
 
 ### § 11.6 Retention and deletion
 
@@ -754,8 +754,8 @@ Today a failed deploy alerts as the failing CI job, hosts mail failed units to a
 ### § 12.5 Uptime
 
 Not covered yet.
-An app's healthcheck is declared in its compose file and run by the container engine on the host ([`PLX-Stack/Healthcheck`](../contracts/stack.md)), and the proxy refuses `/healthz` from outside ([PLX-Ingress](../approaches/ingress.md)).
-What an external monitor watches, and how it learns that an app is down, is still to be written.
+A stack's healthchecks are declared in its compose file and run by the container engine on the host ([`PLX-Stack/Healthcheck`](../contracts/stack.md)), and the proxy refuses `/healthz` from outside ([PLX-Ingress](../approaches/ingress.md)).
+What an external monitor watches, and how it learns that a stack is down, is still to be written.
 
 ### § 12.6 Capacity
 

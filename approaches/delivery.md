@@ -126,9 +126,11 @@ And the escape valve is a repo split, not a process patch: two products in one t
 
 This section binds app repos.
 An app's image is a copy of the output its `build` left, named by its commit and by the hash of its build (`PLX-App/ImageName`), in the tenant's forge registry under the tenant's own organisation, and pushed with the job's own forge token.
-The repo's `publish` makes every app's image once, at the checkout's root, after Turbo's `publish` run has built every app: `plx-ci image` takes `apps/<app>/` as the build context, as `build` left it, and the app's `apps/<app>/Dockerfile`, which only copies from that context (`PLX-App/Dockerfile`).
+The repo's `publish` makes every app's image once, at the checkout's root, after Turbo's `publish` run has built every app: `plx-ci image` takes `apps/<app>/` as the build context, as `build` left it, and the app's `apps/<app>/Dockerfile`, which does not build the app (`PLX-App/Dockerfile`).
 The image's key is Turbo's hash of the app's `build` task, asked of Turbo and never of a file the app writes, so one rule serves an app of any toolchain; an image whose key the registry holds is only tagged with the commit, and any other is built for linux/amd64 and pushed under both tags.
-The step runs outside Turbo because the hash holds only where it is asked with every variable the build's hash reads, which a Turbo task's strict environment drops, and only where git ignores what the build writes (`PLX-App/WorkspacePackage`), since the output would otherwise be an input of the hash it is keyed by.
+The step runs outside Turbo so that it sees every variable the build's hash reads, which a Turbo task's strict environment drops.
+The key is the hash the build ran with only where git ignores the build output (`PLX-App/WorkspacePackage`), since the output would otherwise be an input of the hash it is keyed by.
+The key covers the Dockerfile and `.dockerignore` only while they are among the build's `inputs`, which the default includes; an app that narrows its `inputs` keeps its key when they change, and its old image is only tagged.
 No app writes the registry check or the build itself, and the header of `plx-ci image` in `tooling` states its steps.
 The registry is the one place that says whether an image exists, so the cache and the registry cannot disagree, and a change to tests alone publishes nothing new, since test files are not inputs of `build` ([§ 2 PLX-JS](js.md)).
 Nothing starts the image or its compose file before the staging deploy; the deploy's healthcheck and rollback are the image's check (§ 6).
@@ -303,7 +305,7 @@ The playbook can be run again by hand on the host, and nothing schedules it; not
 Every slot runs it on the host's network with no capability, so without sudo, without a Docker socket, which would be root on the host, and under the memory cap of its kind.
 
 **The BuildKit service** builds the images of `publish` for every slot, one daemon on the host's loopback that the role names to every slot as `BUILDKIT_HOST`; the role's defaults in `tooling` state how it is reached and fenced.
-It is shared by every job on the host, and so are its bounded memory and its layer cache: any job that reaches it can prune the cache, and a step that read a secret through a mount is reused by another job's build with the first job's secret (§ 4).
+It is shared by every job on the host, and so are its bounded memory and its layer cache: any job that reaches it can prune the cache.
 
 **The caches** are Turbo's remote cache, which replays a task whose inputs did not change from an earlier run on any machine that reads the same bucket.
 Each tenant keeps two buckets, with a lifecycle rule that expires objects after thirty days as their only eviction:

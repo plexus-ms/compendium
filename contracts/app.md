@@ -63,11 +63,10 @@ Shipping and retention are the platform's job.
 > - `PLX-App/Pipeline`: The app's pipeline MUST pass `test`, `build` and the app's `e2e`, then publish the app's image, then deploy it, reaching the app only through its repo's standard verbs and the deploy verb.
 > - `PLX-App/ImageName`: An app's pipeline MUST publish the app's image as `<registry>/<owner>/<app>:<commit>` and as `<registry>/<owner>/<app>:build-<hash>`, where `<registry>/<owner>`, written in lower case, is the forge's registry under the tenant's organisation unless the tenant names another, `<app>` the app's directory name, `<commit>` the full hash of the commit it is published for, and `<hash>` the hash of the app's `build`.
 > - `PLX-App/DeployedImage`: The deployer of an app's pipeline MUST deploy the app at a commit as the image `PLX-App/ImageName` names for that commit, and MUST NOT take the image's reference from another job.
-> - `PLX-App/Dockerfile`: An app MUST provide an `apps/<app>/Dockerfile` that only copies from its build context, the directory `apps/<app>/` as the app's `build` left it; whoever builds an image by hand MUST run `build` first, on the platform the image is published for.
-> - `PLX-App/WorkspacePackage`: An app MUST be a workspace package, `apps/<app>/package.json` with a name and a `build` script, and git MUST ignore the app's build output.
+> - `PLX-App/Dockerfile`: An app MUST provide an `apps/<app>/Dockerfile` that does not build the app: what the image holds of the app, it copies from its build context, the directory `apps/<app>/` as the app's `build` left it; whoever builds an image by hand MUST run `build` first, on the platform the image is published for.
+> - `PLX-App/WorkspacePackage`: An app MUST be a workspace package, `apps/<app>/package.json` with a name and a `build` script, whose build output git ignores.
 
 `plx doctor` checks of `PLX-App/Dockerfile` that every app has the file.
-`PLX-App/WorkspacePackage` has no check.
 
 In practice the pipeline is the generated `on_push` workflow: one job runs the verbs in one checkout, `publish` last, and a second deploys the app's stack ([§ 2 PLX-Delivery](../approaches/delivery.md)).
 `PLX-App/ImageName` binds the app's side and `PLX-App/DeployedImage` the deployer's: the image's name is the whole contract between the two jobs.
@@ -78,8 +77,8 @@ The Dockerfile is the app's one file about its image, in the app's directory bes
 
 The image is what `build` left, and nothing else: the app is built by the verb, and `publish` makes the image from the output after `e2e` has tested the build ([§ 4 PLX-Delivery](../approaches/delivery.md)).
 Every app's image is made one way, whatever its toolchain, which is why every app is a workspace package: the image's key, `<hash>`, is Turbo's hash of the app's `build` task, and a directory with no `package.json` has no such task.
-Git ignores the build output so that it is no input of the hash the image is keyed by.
-A Dockerfile that only copies keeps what *build* means in one place, the task graph, and leaves the image nothing to decide.
+Git ignores the build output so that the output is no input of the hash the image is keyed by.
+A Dockerfile that does not build keeps what *build* means in one place, the task graph, and leaves the image nothing to decide; installing what the image needs at run time, such as a system library, stays allowed.
 Its `build` leaves one directory that runs as it is, the server with everything the image runs in place, the files the one-shot services such as `migrate` need among them.
 Because the build runs outside Docker, its output carries the native modules of the machine that built it, so an image is made only from an output built on the platform the image is published for.
 By hand that is `build`, then `docker build` with the app's directory as its context, on a Linux x64 machine for the deploy hosts' amd64, or `publish`, which does both.

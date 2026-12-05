@@ -29,7 +29,7 @@ The page states the case for the tool and the rules that keep it a bag of verbs 
 
 - `overview`, the map of a folder of repos;
 - `doctor`, the repo's checks (§ 13.4 PLX);
-- `new`, which creates a repo, or an app inside a repo, from the templates it bundles and the answers it is given ([§ 3 PLX-Updates](updates.md));
+- `new`, which creates a repo, or an app or a stack inside a repo, from the templates it bundles and the answers it is given ([§ 3 PLX-Updates](updates.md));
 - `apply`, which brings a repo's files in line with its markers after one was edited by hand ([§ 3 PLX-Updates](updates.md));
 - `update`, by which a repo takes a version, and `update --recursive`, which runs it over many repos ([§ 3 PLX-Updates](updates.md));
 - `requirements`, the standard's requirements check (§ 1.8 PLX);

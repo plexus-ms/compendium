@@ -486,6 +486,14 @@ If reached, a single vanilla shared instance is preferred over a fork.
 
 More approaches to background jobs and centralized orchestration may follow in the future.
 
+### § 5.4 Stack contract
+
+What a stack and the host the platform prepared owe each other.
+A stack is one compose file of zero or more apps and other services, at `stack/compose.yaml` in a repo with one stack or `stacks/<stack>/compose.yaml` in a repo with several, with a marker naming its profile, and it is the unit of deployment.
+Its compose file names each app's image with one shared tag, loads the environment from two files, publishes one HTTP port on loopback, and declares the healthchecks the deploy waits for.
+Each environment of a stack lives in `/opt/stacks/<stack>-<environment>/` on its host, where the platform writes its environment and the deploy places the compose file with every app's image pinned by digest.
+[PLX-Stack](../contracts/stack.md).
+
 
 ## § 6 Delivery
 

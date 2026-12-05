@@ -1,0 +1,335 @@
+---
+title: PLX-Stack – the stack contract
+short_title: PLX-Stack
+description: What a stack and the host the platform prepared owe each other — one compose file of zero or more apps and other services in a fixed place in its repo, a marker naming its profile, an environment through two files, one HTTP port on loopback, healthchecks, a directory per environment on the host, and the deploy — and the two profiles, stateless and stateful.
+code: PLX-Stack
+maturity: standard
+binds: repo
+depends: [PLX-Repo, PLX-App]
+order: 3
+---
+
+The stack contract is the seam between a stack and the host the platform prepared for it.
+A **stack** is one compose file of zero or more apps and other services, and it is the unit of deployment: what is deployed, rolled back and given an environment is always a whole stack.
+An **app** is a package that runs, with one Dockerfile and one image ([PLX-App](app.md)); a stack names its apps by their images and runs them beside whatever else it needs, a database, a worker, an image the tenant does not build.
+Software the tenant does not build is a stack with zero apps: its compose file pins images someone else builds, and nothing else sets it apart.
+An **environment** is one stack on one host with its full configuration; its name, such as `production` or `staging`, is one lowercase word without `-`, and no name means anything special to the tooling.
+
+On one side are the stack's authors, who write its compose file and its marker in its repo.
+On the other side are the platform, which prepares the host and hands each environment its values, and the deployer, which brings the stack onto the host: `plx deploy`, run by a CI job or by a person, which runs the stack playbook ([§ 6 PLX-Delivery](../approaches/delivery.md)).
+Each requirement says which side it binds; most bind the stack.
+
+What the contract deliberately does **not** mention: databases, ORMs, frameworks, or anything interior.
+The deploy only needs to know *"is there a migration step and how do I invoke it"*, answered by the compose file.
+A stateful stack declares a one-shot `migrate` service and the deploy runs it through docker alone, so the host never needs an app's toolchain.
+The backup job only needs *"which services hold state and of what type"*, answered by labels.
+
+The repo answers [PLX-Repo](repo.md), and each app the stack names answers [PLX-App](app.md).
+
+
+## § 1 The marker
+
+> - `PLX-Stack/Marker`: Every stack MUST carry a `PLEXUS.md` marker in its directory, `stack/PLEXUS.md` or `stacks/<stack>/PLEXUS.md`, whose frontmatter sets `profile` to `stateless` or `stateful`.
+
+`plx doctor` checks `PLX-Stack/Marker`.
+
+The marker's format is the one every marker has (§ 1.4 PLX); a stack's alone carries `profile`.
+The profile is the stack's own fact and no other file states it: the platform treats every stack identically through the same files, labels and deploy, and never needs to know it.
+A stack that does not meet a requirement of this page lists the requirement's name under `deviations` in its marker and gives the reason in the marker's body.
+
+
+## § 2 The layout and the compose file
+
+> - `PLX-Stack/Compose`: Every stack MUST be one compose file, `stack/compose.yaml` in a repo that has one stack and `stacks/<stack>/compose.yaml` for each stack of a repo that has several, which declares every service the stack runs and serves all of the stack's environments.
+> - `PLX-Stack/Layout`: A repo MUST NOT hold both `stack/` and `stacks/`, MUST NOT hold `stacks/` with exactly one directory, and MUST NOT keep a compose file of a stack at its root or inside an app.
+> - `PLX-Stack/SourceRepo`: Every stack MUST have exactly one source repo, the repo that holds its directory.
+> - `PLX-Stack/AppInOneStack`: Every app MUST have its image named in the compose file of exactly one stack of its repo.
+> - `PLX-Stack/ImageRef`: A stack's compose file MUST name the image of each of its apps as `<registry>/<owner>/<app>:${PLEXUS_TAG}`, the image `PLX-App/ImageName` names, and MUST pin every other image literally.
+> - `PLX-Stack/TenantLabel`: Every service in the stack's compose file MUST carry the label `plexus.tenant=<slug>`.
+> - `PLX-Stack/DevCompose`: The deployer MUST NOT read a stack's `compose.dev.yaml`.
+
+`plx doctor` checks `PLX-Stack/Layout` and `PLX-Stack/AppInOneStack`; of `PLX-Stack/Compose` that every stack has its `compose.yaml`; of `PLX-Stack/ImageRef` that every image naming an app of the repo has that form and every other image holds no interpolation; and of `PLX-Stack/TenantLabel` that every service carries a `plexus.tenant` label with a value, not that the value is the tenant's slug.
+
+A repo with one stack holds it in `stack/`, and the stack has the repo's name.
+A repo with several holds each in `stacks/<stack>/`, and each has the name of its directory, one of which may be the repo's name.
+A repo with no stack, such as a package repo, has neither directory.
+The two layouts, for a repo `shop` of the tenant `acme`:
+
+```
+shop/                          shop/
+├── apps/                      ├── apps/
+│   └── shop/                  │   ├── shop/
+│       ├── Dockerfile         │   └── admin/
+│       └── PLEXUS.md          ├── packages/
+├── packages/                  └── stacks/
+└── stack/                         ├── shop/
+    ├── PLEXUS.md                  │   ├── PLEXUS.md
+    ├── compose.yaml               │   └── compose.yaml
+    └── compose.dev.yaml           └── admin/
+                                       ├── PLEXUS.md
+                                       └── compose.yaml
+```
+
+A stack named in one directory of `stacks/` alone would be a second spelling of `stack/`, which is why a repo has `stacks/` only for two stacks or more.
+Neither the repo's root nor an app holds a compose file of a stack: an app is a package and its image (§ 1.2 PLX), and the stack it runs in is a fact of the repo, not of the app.
+
+A stack has one compose file for all of its environments, never one per environment.
+Its environments differ by values, which reach it through its environment (§ 3), never by run shape.
+The compose file is the run shape: the migrate command, a worker service added in the same commit as the job queue, a new data service, the container port, the backup labels.
+Every one of those facts changes with the code, so the file versions with the code.
+It is also the only statement of what a stack needs: no manifest beside it lists its variables or its secrets.
+
+The image name is what maps a service to its app: a service runs an app when its image is that app's, `<registry>/<owner>/<app>`, and no service name is special except `migrate` (§ 9.2).
+Several services may run the same app's image, a web process and a worker among them.
+One shared variable, `${PLEXUS_TAG}`, tags every app's image, and the deployer replaces each by the image's digest when it renders the file onto the host (§ 6).
+`${PLEXUS_TAG:?set by the deploy}` is the recommended spelling: standard compose interpolation, and anyone running the unrendered file gets that message instead of a silent empty tag.
+An image the tenant does not build is pinned in the file, by a tag or a digest, and moves only by a commit.
+
+`compose.dev.yaml`, which a stack's directory may hold, is the services a developer needs locally, a database or a mail catcher, and is what `dev` runs with Compose.
+Nothing that deploys reads it, and the compose file is not what a developer runs: it names images by a tag only a deploy sets, and the environment files only the platform writes.
+
+A compose file of a stack with one app, a worker on the same image, a database and its migration:
+
+```yaml
+services:
+  web:
+    image: ghcr.io/acme/shop:${PLEXUS_TAG:?set by the deploy}
+    env_file:
+      - path: .env
+      - path: .env.secret
+        required: false
+    ports:
+      - "127.0.0.1:${PLEXUS_LOOPBACK_PORT:?set by the platform playbook}:3000"
+    healthcheck:
+      test: ["CMD", "node", "healthcheck.js"]
+      start_period: 60s
+      start_interval: 1s
+    labels:
+      plexus.tenant: acme
+  worker:
+    image: ghcr.io/acme/shop:${PLEXUS_TAG:?set by the deploy}
+    command: ["node", "worker.js"]
+    env_file:
+      - path: .env
+      - path: .env.secret
+        required: false
+    healthcheck:
+      test: ["CMD", "node", "healthcheck-worker.js"]
+    labels:
+      plexus.tenant: acme
+  migrate:
+    image: ghcr.io/acme/shop:${PLEXUS_TAG:?set by the deploy}
+    command: ["node", "migrate.js"]
+    profiles: ["migrate"]
+    env_file:
+      - path: .env
+      - path: .env.secret
+        required: false
+    labels:
+      plexus.tenant: acme
+  db:
+    image: postgres:17.2
+    volumes:
+      - db:/var/lib/postgresql/data
+    env_file:
+      - path: .env
+      - path: .env.secret
+        required: false
+    labels:
+      plexus.tenant: acme
+volumes:
+  db:
+```
+
+The platform reads runtime truth from the host (`docker ps`, labels), never from a bookkeeping database, which is why the labels matter.
+`PLX-Stack/TenantLabel` is the one home of the tenant label; the slug it carries is the tenant's ([PLX-Tenancy](tenancy.md)).
+
+A tenant's platform is its own sovereign Vercel or Railway, and the ownership split follows that analogy exactly.
+Such a platform owns env values, domains, routing, and secrets; it does not own the run shape, which stays in the repo as a Dockerfile or a `railway.toml`.
+Software the tenant does not build fits without a second mechanism: its stack lives in the layout above, in whichever repo the tenant keeps it, the operations repo by default, its images are pinned in the file, and the same deploy is mounted on that repo.
+
+
+## § 3 The environment
+
+> - `PLX-Stack/EnvFiles`: The platform MUST provide every value it gives a stack as an environment variable, through two files in the environment's directory on the host: `.env` for non-secret values and `.env.secret` for secrets.
+> - `PLX-Stack/EnvFileLoad`: The stack's compose file MUST load both files via `env_file`, `.env.secret` marked optional.
+> - `PLX-Stack/NoCommittedValues`: The stack's source repo MUST NOT hold deployment values or secrets.
+> - `PLX-Stack/ReservedPrefix`: The stack MUST NOT define keys of its own under the prefix `PLEXUS_`, which is reserved for the bindings the platform provides.
+
+`plx doctor` checks `PLX-Stack/EnvFileLoad` on the service that publishes the loopback port and on every service that runs the image of one of the stack's apps, and of `PLX-Stack/NoCommittedValues` that the repo tracks no `.env` and no `.env.secret`.
+
+The seam is "the platform hands the stack an environment", and nothing more is said about it.
+What a service reads is recorded in its code or its image's documentation; what the platform provides is recorded on the platform side, one record per stack and environment ([§ 3 PLX-Platform](../approaches/platform.md), [PLX-Secrets](../approaches/secrets.md)).
+No file in between declares or validates the variables: whether an app checks its environment at startup is its interior.
+A process that cannot start never turns healthy, and the deploy restores the previous files as for any other bad release (§ 7).
+
+The reserved vocabulary is small, and each name has one provider:
+
+| Variable | Provided by | When | How it reaches compose |
+|---|---|---|---|
+| `COMPOSE_PROJECT_NAME` | platform playbook, `<stack>-<environment>` (§ 6) | playbook run | `.env`, read implicitly |
+| `PLEXUS_LOOPBACK_PORT` | platform playbook, from the stack's record | playbook run | `.env`, read implicitly |
+| `PLEXUS_TAG` | the deployer, the commit it deploys | deploy | resolved with each app's image name to the image's digest, which the rendered file pins in its place |
+
+The one asymmetry is ownership: the port has a file with an owner on the host, the tag does not; it is the release itself, known only at deploy time.
+Pinning the digest in place of the tag makes the file on the host the complete run shape: a human, the rotation handler, and the deploy all run a bare `docker compose up -d`, and compose finds everything it needs in the directory.
+
+
+## § 4 One HTTP port
+
+> - `PLX-Stack/SinglePort`: The stack MUST serve plain HTTP on exactly one container port of one service.
+> - `PLX-Stack/LoopbackPort`: The stack's compose file MUST publish that port as `127.0.0.1:${PLEXUS_LOOPBACK_PORT:?<message>}:<container-port>`, MUST publish any port of another service on `127.0.0.1` only, MUST NOT run a service in the host's network, and MUST NOT fix a host port of its own.
+> - `PLX-Stack/PathPrefix`: Where a stack is served under a path prefix of a host it shares with other stacks of the same tenant, the platform MUST strip the prefix before a request reaches the stack, and the stack MUST serve from its own root.
+
+`plx doctor` checks of `PLX-Stack/SinglePort` that exactly one service binds `PLEXUS_LOOPBACK_PORT`, in exactly one port mapping, not that it speaks plain HTTP, and checks `PLX-Stack/LoopbackPort`.
+
+An environment has one public host and one loopback port, published by whichever service the compose file binds to `PLEXUS_LOOPBACK_PORT`.
+The host side of the binding is not the stack's to choose: the loopback port is assigned by the platform and written to the environment's directory by the platform playbook ([§ 3 PLX-Platform](../approaches/platform.md)).
+TLS, hostnames, and the host→port binding are likewise the platform's job.
+Public host and loopback port alike are deployment substance, so the stack stays deployable under any hostname and next to any neighbour.
+The binding reaches compose through the platform's `.env` in the environment's directory, which compose reads implicitly; no service needs to read it.
+The `:?` makes compose refuse the file when the variable is unset or empty: without it compose only warns and publishes on a random loopback port, where the service turns healthy and the proxy finds nothing.
+`${PLEXUS_LOOPBACK_PORT:?set by the platform playbook}` is the recommended spelling.
+A data service may publish a port for a tool on the host, on loopback and on a port compose picks, so that the proxy stays the only way in from outside.
+A service in the host's network (`network_mode: host`) publishes nothing and is reached on whatever address it listens on, which is why none runs there.
+A path prefix is the platform's promise in the other direction: a stack stays as deployable under any prefix as under any hostname because it never sees the prefix.
+It takes the public URL it needs for links from its environment; where the prefix is bound (`apps[].path`) and how the proxy strips it are the platform's business ([§ 1 PLX-Ingress](../approaches/ingress.md)).
+
+
+## § 5 Healthcheck
+
+> - `PLX-Stack/Healthcheck`: The service that publishes the loopback port, and every other service that runs the image of one of the stack's apps, `migrate` excepted, MUST declare a `healthcheck` in the compose file that is cheap, free of side effects, and healthy only when the service can do its work, which for the service that publishes the port is serving real requests.
+
+`plx doctor` checks of `PLX-Stack/Healthcheck` that each of those services declares a `healthcheck` with a test of its own that is not disabled.
+
+The deploy's rollback decision rides on the healthchecks: after `up` it waits for every service that declares one to report `healthy`, and restores the previous files when one does not (§ 7).
+Declared in the compose file, a healthcheck is part of the run shape and versions with the code.
+It names no path the platform has to know, and an image the tenant does not build is checked the same way, with whatever command its image allows.
+
+The deploy's wait is bounded, so a healthcheck's timing matters as much as its command.
+Docker probes every five seconds inside the start period unless told otherwise, and every `interval` after it, so a service ready a moment after a fresh start can be seen healthy only many seconds later, or not before the wait runs out.
+A `start_period` at least as long as the deploy's wait, with a short `start_interval` such as `1s`, brings the first probes within a second of a fresh start, and `interval` stays as long as the steady state wants.
+`start_interval` needs Docker Engine `25.0` and Docker Compose `2.20.2` or later on the host.
+
+What a healthcheck should cover follows from its meaning.
+It includes the hard dependencies the service cannot work without, such as the stack's own database with a short bounded timeout, and leaves out soft or third-party dependencies it survives degraded.
+A down database fails the deploy, correctly, since the new code cannot serve, while a slow mail provider does not.
+Plexus deliberately does not split liveness from readiness: that distinction pays for itself only where a reconciler restarts processes on liveness.
+The standard has no reconciler; one healthcheck, one meaning.
+Transient dependency blips are the waiting deploy's problem, and handled there.
+
+
+## § 6 The host
+
+> - `PLX-Stack/HostDirectory`: The platform MUST lay out each environment of a stack in a directory of its own, `/opt/stacks/<stack>-<environment>/` on the environment's host, and the deployer MUST run the environment there as the Compose project `<stack>-<environment>`.
+> - `PLX-Stack/ComposeDelivery`: The deployer MUST bring the stack's compose file to the environment's directory through the stack playbook, rendered from the invoking checkout of the stack's source repo at deploy time with the image of every app pinned by digest, and the platform playbook MUST NOT copy it.
+
+The environment is part of the name for every environment, `production` included, so that one rule names every directory and no environment name is special.
+Since an environment's name holds no `-`, a directory's name splits into stack and environment at its last `-`.
+Container, network and volume names derive from the Compose project name, and naming the project after the directory keeps them the same wherever compose is invoked from.
+Neither the directory nor the project name carries the tenant's slug, since two tenants never share a host ([§ 4 PLX-Tenancy](tenancy.md)).
+
+The directory holds three files, each with exactly one writer: `compose.yaml`, which the deploy renders from the stack's source repo; `.env`, which the platform playbook writes from the stack's record; and `.env.secret`, which the platform playbook resolves from the tenant's vault where the environment has secrets ([§ 3 PLX-Platform](../approaches/platform.md), [PLX-Secrets](../approaches/secrets.md)).
+The stack's directory in the repo and the environment's directory on the host meet there: the repo brings the run shape, the platform brings the environment, and compose joins them by reading the directory.
+
+The deploy runs from a checkout of the stack's source repo, a CI job or a person's machine, so it has the file.
+Rendering it with each app's image resolved to its digest means the compose file on the host always names exactly the images being deployed, and an image that did not change yields a line that did not change.
+
+
+## § 7 The deploy
+
+> - `PLX-Stack/Deploy`: The deployer MUST run a stack's `migrate` service, where its compose file declares one, before bringing the stack up, MUST wait for every service that declares a healthcheck to report healthy, and on failure MUST restore every file of the environment's directory it replaced to its previous content, together, and bring the stack up again.
+
+The deploy pulls, migrates, brings the stack up and lets Compose decide per container what to re-create, since every image is pinned by digest and the environment files are the platform's.
+A failure before `up`, a pull or a migrate, leaves the running containers as they were.
+A first deploy has nothing to restore, and fails loudly when a service does not turn healthy.
+The deploy removes nothing: an environment taken off a host is removed by hand.
+How the deploy does each step, and what it prints, is [§ 6 PLX-Delivery](../approaches/delivery.md).
+
+Restoring re-launches the previous images against a schema `migrate` has already changed, which is sound only under the stateful profile's discipline (§ 9.2).
+
+
+## § 8 The stateless profile
+
+> - `PLX-Stack/Stateless/NoState`: A stateless stack's compose file MUST declare no `migrate` service and no `plexus.backup` label.
+
+`plx doctor` checks `PLX-Stack/Stateless/NoState`.
+
+The stateless profile is for stacks holding no state of their own: static and marketing sites, stateless APIs.
+Such a stack has no data services and needs no seed.
+The deploy checks the compose file for a `migrate` service, finds none, and moves on: uniform handling, with no knowledge of the profile.
+A stateless stack degrades gracefully by construction: its host is fully reconstructable from git plus the image registry, with no data to restore.
+
+
+## § 9 The stateful profile
+
+The stateful profile is for stacks backed by one or more data services of their own, the common case.
+Its requirements are those of §§ 9.1 to 9.3, in addition to §§ 1 to 7.
+
+### § 9.1 Data services
+
+> - `PLX-Stack/Stateful/BackupLabel`: Once the `plexus.platform` collection ships per-service backups, a stateful stack's data services MUST carry the label `plexus.backup=<type>`, a type being valid exactly when the collection ships a backup handler for it.
+> - `PLX-Stack/Stateful/OwnDatabase`: A stateful stack SHOULD default to one database container of its own.
+
+`PLX-Stack/Stateful/BackupLabel` is not in force while no handler exists: the backup job that reads the labels is still a note ([backups per service](../approaches/backup.md)).
+Once the handlers ship, the job discovers what to dump by reading the labels, so a newly deployed stack is covered with zero bookkeeping.
+Extending the backup vocabulary means adding one handler upstream, after which every stack using that data-service type is covered.
+A database container of the stack's own gives full isolation and dies with the stack.
+
+A data service keeps its data in a named Docker volume, not in a bind-mounted directory under the environment's directory.
+The first start of a bind mount has Docker create the directory as root, and an image whose process runs unprivileged (Postgres as its own user, an object store as uid 10001) cannot write it.
+Every first start on a host would need a `chown` by hand that the platform playbook would otherwise have to know per image.
+A named volume is created with the ownership of the image's mount point, and needs no directory and no chown.
+Backups do not care: whole-machine backups take the volumes with the guest ([§ 3 PLX-Infrastructure](../approaches/infrastructure.md)), and the per-service backup dumps through the container, never from the directory.
+A stack that keeps a data service in a bind directory moves it to a named volume once per host, with the stack stopped.
+The move is: create the volume, copy the directory into it with ownership preserved, and bring the stack up on the new file.
+
+### § 9.2 Migration
+
+> - `PLX-Stack/Stateful/MigrateService`: A stateful stack's compose file MUST declare a one-shot `migrate` service that runs the migration command on the image of one of the stack's apps, under `profiles: ["migrate"]` so that a plain `up` never starts it.
+> - `PLX-Stack/Stateful/MigrateIdempotent`: Running `migrate` against a fully migrated schema MUST be a no-op.
+> - `PLX-Stack/Stateful/MigrateResumable`: A `migrate` that fails partway MUST leave the schema in a state from which re-running `migrate` completes.
+> - `PLX-Stack/Stateful/MigrateConcurrent`: Concurrent `migrate` invocations MUST NOT corrupt the schema.
+> - `PLX-Stack/Stateful/ExpandContract`: Every migration MUST be backward-compatible with the release the environment currently runs.
+> - `PLX-Stack/Stateful/BreakingMigration`: Whoever deploys a migration that cannot be backward-compatible MUST deploy it as a deliberate act, with a fresh backup taken first.
+
+`plx doctor` checks of `PLX-Stack/Stateful/MigrateService` that a `migrate` service under `profiles: ["migrate"]` runs the image of one of the stack's apps.
+
+`migrate` is the one step the deploy invokes against an environment's data, hence the precision.
+A stack has at most one, since it is named by its service name.
+It runs as a container from the very image being deployed (`docker compose run --rm migrate`, § 7).
+The image carries its own migration tooling, a developer runs the identical step with the identical command, and the host needs docker and nothing else.
+Idempotence means already-applied steps are skipped, and resumability is easiest where each step is applied atomically, as far as the database supports it.
+Concurrency is usually handled by a lock, which mainstream migration tools take out of the box, so that requirement is usually just *don't disable it*.
+
+The deploy has no down-migration step, and its rollback re-launches the *previous* images against the *already-migrated* schema.
+That is sound only if additive changes (new tables, nullable columns, backfills) ship first, and destructive ones (drops, renames, constraint tightening) only in a later release, once no deployed code depends on the old shape.
+That is expand/contract, roll-forward only.
+A migration that cannot honour that discipline is the exception `PLX-Stack/Stateful/BreakingMigration` names, and whoever deploys it knows that reverting means restoring, not re-upping the previous images.
+
+An image the tenant does not build that migrates its own schema on startup and offers no separate migrate step does not fit § 9.2 as written.
+A stack in that position lists `PLX-Stack/Stateful/MigrateService` under `deviations` in its marker until the profile settles how such an image fits.
+
+### § 9.3 Seed
+
+> - `PLX-Stack/Stateful/Seed`: A stateful stack MUST provide a `seed` entry point that loads development sample data, and the deploy verb MUST NOT run it.
+
+`plx doctor` checks of `PLX-Stack/Stateful/Seed`, where the app whose image `migrate` runs is a JS app, that its `package.json` has a `seed` script.
+
+The entry point belongs to the app whose image `migrate` runs.
+The contract names no toolchain, so it names no file for the entry point; a JS app spells it as a `seed` script in its `package.json` ([PLX-JS](../approaches/js.md)).
+The seed may assume a fresh database, right after `migrate`.
+An environment's data arrives by restore or by real use, never by seed.
+
+
+## Maintaining
+
+The contract stays interior-blind; a requirement that names a database, a framework, or an ORM has wandered in from an approach and goes back there.
+A profile holds what distinguishes its shape; anything true of every stack belongs in §§ 1 to 7.
+The templates ship the arrangement that satisfies this page: a stack's directory with its marker, and a compose file with the contract labels and healthchecks.
+When this page changes, the templates change in the same version.
+The stateful profile is written against the one migration path the deploy has.
+A change to how the stack playbook runs `migrate` ([§ 6 PLX-Delivery](../approaches/delivery.md)) is a change to § 9.2 here, in the same version.
+
+Approaches on the platform's side: [PLX-Platform](../approaches/platform.md), [PLX-Ingress](../approaches/ingress.md), [PLX-Secrets](../approaches/secrets.md), [§ 6 PLX-Delivery](../approaches/delivery.md), [backups per service](../approaches/backup.md).
+On the stack's side: [PLX-Delivery](../approaches/delivery.md) and the templates.

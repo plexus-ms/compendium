@@ -48,7 +48,7 @@ A workflow is a mount, named after the occasion that runs the verbs, and a step 
 No `run:` line holds an expression of the forge or logic of the shell: an input reaches a tool through the step's `env:`, and beyond a plain command a line holds at most a quoted variable of that `env:`, as the argument of a third-party tool that cannot read it from the environment, or is the step that leaves the overlay, `sudo netbird down || true`, which must not fail a job that has done its work.
 
 The job `repo` runs the repo verbs in one checkout, in the order of the gates, as far as its workflow goes, with the `plx` and `plx-ci` the repo's `mise.toml` pins, on a `repo` slot (§ 8).
-The job `deploy` runs nothing of the repo's code, on a `delivery` slot: it installs `plx` and `plx-ci` at the version the template wrote into the workflow and runs `plx deploy` (§ 6).
+The job `deploy` runs nothing of the repo's code, on a `delivery` slot: it installs `plx` and `plx-ci`, Ansible, and the collection `plexus.platform`, all at the version the template wrote into the workflow, and runs `plx deploy` (§ 6).
 It is never cancelled, since a deploy cut off between migrate and up would strand the host; it is queued, at most one running and the newest waiting, per branch in an app repo and for production in an operations repo.
 
 `plx-ci setup` is the one step that prepares a job, of one of four kinds: `repo`, told with `--publishes` what the repo's `publish` puts into a registry (`images`, `npm`, `github` or `nothing`), `deploy`, `changeset` and `update`.
@@ -202,7 +202,8 @@ Its behaviour is documented here rather than required; the contracts it serves a
 The deploy is `plx deploy` ([PLX-CLI](cli.md)), and the work on a host is the stack playbook's, which ships in the collection `plexus.platform` ([§ 1 PLX-Platform](platform.md)).
 `plx deploy` finds the stacks of the checkout that have a record in the environment it deploys, and resolves the image of each app for the commit, the one `PLX-App/ImageName` names, to its digest.
 It renders each stack's `compose.yaml` from the checkout, with each app's image pinned by its digest in place of `${PLEXUS_TAG}` (`PLX-Stack/ImageRef`), and the commit in place of `${PLEXUS_COMMIT_SHA}` where the file uses the placeholder ([§ 3 PLX-Stack](../contracts/stack.md)), so that a deployment is known by the commit it was deployed from.
-It hands the rendered file to the stack playbook, once per stack, all at once.
+An image that does not resolve refuses the whole run before any host is reached.
+It hands the rendered file to the stack playbook, once per stack, all at once, by the `ansible-playbook` on its path and the collection installed at the version the repo is on.
 The stack playbook runs where `plx deploy` runs, a CI job or a person's machine, against the one host the stack's record names, as the deploy user and without privilege escalation, and is never installed on a host.
 It writes the rendered file into the environment's directory, `/opt/stacks/<stack>-<environment>/`, pulls, runs `migrate` where the file declares it, brings the stack up, and waits for every service that declares a healthcheck to report `healthy`.
 On failure it restores the previous `compose.yaml` and brings the stack up again; `.env` and `.env.secret` are the platform playbook's, which the deploy never writes ([§ 3 PLX-Platform](platform.md)).
@@ -234,11 +235,13 @@ The deploy removes nothing: an environment taken off a host, or a stack taken ou
 The deploy has a fence, and crossing it takes a deliberate, documented decision: no persistent state, no daemon, no UI, no reconciliation loop, no provisioning of platform resources at deploy time.
 Anything outside it is an existing tool's job or an architecture change; whatever answers zero downtime, it stays a verb, not a reconciler.
 
-An app repo's job `deploy` runs `plx deploy --inventory <path>` in a checkout of the commit: it takes the environment from the forge's event and branch, and deploys every stack of the repo that has a record in that environment.
-The operations repo's job `deploy` runs `plx deploy --environment production` in its own checkout, on a push to `main` that touches a stack or started by hand, where it can be run dry: it deploys every stack of the repo that has a record in its own inventory, each with the images its committed compose file pins.
-Either deploys the stacks all at once; each stack's narration is printed as one block, and the run ends with one line per stack, `✓` or `✗`, and fails if any stack failed.
+Every repo passes `--inventory`, the inventory directory of the operations repo that holds the records, since the deploy reads no other source of them.
+An app repo's job `deploy` runs `plx deploy --inventory operations/inventory` in a checkout of the commit, beside a checkout of the operations repo: it takes the environment from the forge's event and branch, and deploys every stack of the repo that has a record in that environment.
+The operations repo's job `deploy` runs `plx deploy --environment production --inventory inventory` in its own checkout, on a push to `main` that touches a stack or started by hand, where it can be run dry: it deploys every stack of the repo, each of software the tenant does not build and so with the images its committed compose file pins, that has a record in production.
+Either deploys the stacks all at once; each stack's narration is printed as one block, and the run ends with one line per stack and fails if any stack failed.
+A line is `✓` with `deployed`, `unchanged` or `would deploy`, or `✗` with `rolled back: <why>` or `failed: <why>`, the last line of the stack playbook, and `rolled back` is a failed deploy.
 One stack's failure stops no other's deploy; a stack without a record is named in one line and deployed nowhere, and one whose record sits in an inventory file without a `plexus_deploy_target` fails the run, since a silent omission would report a deploy that never ran.
-Hand-run, it is `plx deploy --environment <name> --inventory <path>` in an app repo's checkout, or `plx deploy --environment <name>` in the operations repo.
+Hand-run, it is `plx deploy --environment <name> --inventory <path>` in any repo's checkout, with Docker logged in to the registry, `ansible-playbook` on the path and the collection installed at the version the repo is on.
 `plx -n deploy …` prints every ssh line it would run, which is what makes a forge-less deploy possible, with or without the tool.
 The deploy host is substance: the inventory record's `plexus_deploy_target` ([PLX-Environment](../contracts/environment.md)).
 It is reached over the tenant's overlay network or a public forward, whichever the tenant's platform provides (§ 8).

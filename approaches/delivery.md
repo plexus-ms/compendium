@@ -242,7 +242,7 @@ Either deploys the stacks all at once; each stack's narration is printed as one 
 A line is `✓` with `deployed`, `unchanged` or `would deploy`, or `✗` with `rolled back: <why>` or `failed: <why>`, the last line of the stack playbook, and `rolled back` is a failed deploy.
 One stack's failure stops no other's deploy; a stack without a record is named in one line and deployed nowhere, and one whose record sits in an inventory file without a `plexus_deploy_target` fails the run, since a silent omission would report a deploy that never ran.
 Hand-run, it is `plx deploy --environment <name> --inventory <path>` in any repo's checkout, with Docker logged in to the registry, `ansible-playbook` on the path and the collection installed at the version the repo is on.
-`plx -n deploy …` prints every ssh line it would run, which is what makes a forge-less deploy possible, with or without the tool.
+`plx -n deploy …` reads everything, the digests among them, and runs each stack's playbook in check mode, `--check --diff`, which reaches the host and changes nothing and ends `would deploy` or `unchanged`; it keeps the rendered compose files and names their directory, so that each `ansible-playbook` command it prints runs as it stands, which is what makes a forge-less deploy possible, with or without the tool.
 The deploy host is substance: the inventory record's `plexus_deploy_target` ([PLX-Environment](../contracts/environment.md)).
 It is reached over the tenant's overlay network or a public forward, whichever the tenant's platform provides (§ 8).
 

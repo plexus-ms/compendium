@@ -27,7 +27,7 @@ The repo answers [PLX-Repo](repo.md); the verbs the pipeline calls on an app are
 `plx doctor` checks `PLX-App/Marker`.
 
 The marker's format is the one every marker has (§ 1.4 PLX): it lists the templates the app is generated from and holds their answers for the app.
-The profile is not the app's but its stack's, stated in the stack's marker ([§ 1 PLX-Stack](stack.md)).
+The profile, `stateless` or `stateful`, is stated in the marker of the app's stack ([§ 1 PLX-Stack](stack.md)).
 An app that does not meet a requirement of this page lists the requirement's name under `deviations` in its marker and gives the reason in the marker's body.
 
 
@@ -91,6 +91,18 @@ The profiles are a stack's: the stateless profile is [§ 8 PLX-Stack](stack.md).
 ## § 9 The stateful profile
 
 The stateful profile, with its data services, its migration and its seed, is [§ 9 PLX-Stack](stack.md).
+
+### § 9.1 Data services
+
+A stateful stack's data services are [§ 9.1 PLX-Stack](stack.md).
+
+### § 9.2 Migration
+
+The `migrate` service, which runs on the image of one of the stack's apps, is [§ 9.2 PLX-Stack](stack.md).
+
+### § 9.3 Seed
+
+The `seed` entry point, which the app whose image `migrate` runs provides, is [§ 9.3 PLX-Stack](stack.md).
 
 
 ## Maintaining

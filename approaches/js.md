@@ -71,7 +71,7 @@ That matters because a pass on one machine is replayed on every other through th
 In a package repo a package's `dist/` is a build product and never a commit, so `check` and `test` there depend on `^build`, the builds of the workspace packages they import; that is what makes every verb answerable from a fresh checkout.
 `build` depends on `^build` in both, which in an app repo finds no package to build.
 `e2e` depends on the build of the app it tests, which a suite reaches as a workspace dependency (§ 3).
-In an app repo `publish` depends on the `build` of the same project and on nothing else, is never cached, and runs each app's `publish` script, which makes the app's image ([§ 4 PLX-Delivery](delivery.md)); a package repo's `publish` is no Turbo task (§ 1).
+In an app repo `publish` depends on the `build` of the same project and on nothing else, is never cached, and runs the `publish` script of each project that has one, which an app from `app-nextjs` has none of: the apps' images are made after Turbo's run, outside it ([§ 4 PLX-Delivery](delivery.md)); a package repo's `publish` is no Turbo task (§ 1).
 No task depends on another to keep an order of gates: `test` does not depend on `check`, and `e2e` not on `test`.
 That order is the mise tasks' and the workflows' ([§ 3 PLX-Repo](../contracts/repo.md)), because a task's hash takes in the hashes of the tasks it depends on: `test` on `build` would put the app's platform into the hash of `test`, and a pass on one platform would no longer count on another.
 A cache setting holds for a whole `turbo run`, so the tasks run Turbo through the rendered script `turbow`, which names the cache a verb may use, and `check` and `test` never share a run with `build`, `e2e` and `publish`, which read and write another cache ([§ 8 PLX-Delivery](delivery.md)).
@@ -84,7 +84,7 @@ An app's `build` carries the operating system and the architecture in its hash, 
 Package builds, `check` and `test` do not carry it, and a result of theirs counts on every platform.
 A variable that changes what is tested is declared in a task's `env`, so it enters the hash; `passThroughEnv` holds only variables that do not, such as `CI`, which no test may read to change what it tests.
 An app's own `turbo.json` extends the root's and restates what it changes; an `env` it writes starts with `$TURBO_EXTENDS$`, without which it would replace the root's list.
-The build ID of an app from `app-nextjs` is the hash of its `build` task, which Turbo hands the task as `TURBO_HASH`, so a build run outside `mise build` fails rather than produce an output no hash names, and `publish` reads the hash from the output to name the image.
+The build ID of an app from `app-nextjs` is the hash of its `build` task, which Turbo hands the task as `TURBO_HASH`, so a build run outside `mise build` fails rather than produce an output no hash names; the image's key is the same hash, which `plx-ci image` asks Turbo for and does not read from the output ([§ 4 PLX-Delivery](delivery.md)).
 
 
 ## § 3 E2E suites

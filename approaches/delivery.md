@@ -126,19 +126,18 @@ And the escape valve is a repo split, not a process patch: two products in one t
 
 This section binds app repos.
 An app's image is a copy of the output its `build` left, named by its commit and by the hash of its build (`PLX-App/ImageName`), in the tenant's forge registry under the tenant's own organisation, and pushed with the job's own forge token.
-`publish` runs each app's `publish` script after the app's `build`; for an app from `app-nextjs` it is `plx-ci image`, which adds the commit's tag to the image the registry already holds for the hash, or else builds the image for linux/amd64 from the output directory with the app's Dockerfile and pushes it under both tags.
+The repo's `publish` makes every app's image once, at the checkout's root, after Turbo's `publish` run has built every app: `plx-ci image` takes `apps/<app>/` as the build context, as `build` left it, and the app's `apps/<app>/Dockerfile`, which only copies from that context (`PLX-App/Dockerfile`).
+The image's key is Turbo's hash of the app's `build` task, asked of Turbo and never of a file the app writes, so one rule serves an app of any toolchain; an image whose key the registry holds is only tagged with the commit, and any other is built for linux/amd64 and pushed under both tags.
+The step runs outside Turbo because the hash holds only where it is asked with every variable the build's hash reads, which a Turbo task's strict environment drops, and only where git ignores what the build writes (`PLX-App/WorkspacePackage`), since the output would otherwise be an input of the hash it is keyed by.
 No app writes the registry check or the build itself, and the header of `plx-ci image` in `tooling` states its steps.
 The registry is the one place that says whether an image exists, so the cache and the registry cannot disagree, and a change to tests alone publishes nothing new, since test files are not inputs of `build` ([§ 2 PLX-JS](js.md)).
 Nothing starts the image or its compose file before the staging deploy; the deploy's healthcheck and rollback are the image's check (§ 6).
 
-The build happens outside Docker, and its output runs only on the platform it was built on, so `plx-ci image` refuses to make an image from it on a machine other than Linux x64; the Dockerfile of `app-nextjs` only copies the one directory into a Debian slim base pinned by digest ([§ 7 PLX-App](../contracts/app.md), [§ 3 PLX-JS](js.md)).
+The build happens outside Docker, and its output runs only on the platform it was built on, so `plx-ci image` refuses to make an image from it on a machine other than Linux x64; the Dockerfile of `app-nextjs` copies the one directory into a Debian slim base pinned by digest ([§ 7 PLX-App](../contracts/app.md), [§ 3 PLX-JS](js.md)).
 Where the job reaches a trusted cache server, the `build` that `e2e` and `publish` depend on is restored from what the step `build` wrote, and the image is the directory `e2e` tested; where it reaches none, each of the three steps builds the app again from the same inputs, and the image is a build of the content `e2e` tested, not of its directory.
 A repo has one server-actions key for all its apps, the field `server-actions-key` of the item `repo_<repo>` in the vault `<owner>-ci`, which `plx-ci setup` reads and hands to the `build` and `publish` steps alone.
 The key is no input of the hash and lies in plain text in the output, so in the trusted cache and in every image; development machines never get it, and a new key is taken together with a change that moves the build hash.
 Publishing for one platform (amd64) is the default; multi-arch is a deferred decision with a trigger (§ 6.7 PLX).
-
-An app whose Dockerfile is not from the template builds itself, in stages, from a context that `turbo prune --docker` makes; its `publish` script is `plx-ci image --pruned`.
-The server-actions key and the npmrc of the tenant's private packages reach such a build as BuildKit secrets, never as build arguments, so its Dockerfile bakes no secret into a layer; on a runner host a step that reads a secret through a mount may be served from the cache of another job's build, made with that job's secret (§ 8).
 
 Images accumulate in the forge's registry unboundedly, each under its commit, which rollback and re-deploys rely on.
 
@@ -173,7 +172,7 @@ The packages are private to the tenant, carry the tenant's forge organisation as
 `publish` authenticates with the workflow's own token (`packages: write`), so there is no stored token here either, no trusted publisher to register and no manual first publish.
 A repo that installs such packages says so with the answer `private_packages_scope`.
 The template then maps the scope to the registry in `pnpm-workspace.yaml`, exempts it from the release age there and in the update bot's rules ([§ 2 PLX-Updates](updates.md)), and grants the repo's workflows `packages: read`.
-No repo holds a token for reading: a CI job writes its own token into a user-level npmrc of its own, which an app's own Dockerfile receives as a BuildKit secret for its installs (§ 4), and a developer keeps one in `~/.npmrc`.
+No repo holds a token for reading: a CI job writes its own token into a user-level npmrc of its own, and a developer keeps one in `~/.npmrc`.
 The forge grants a workflow of another repo read access per package, by hand in the package's settings, so a new package is granted to each repo that installs it; a missing grant fails the install with a 403.
 A package is built before it is published: its `exports` name compiled files, with a `default` condition so that `require` resolves them as well, and the relative imports in the output carry `.js`.
 The consumer of a published package compiles nothing of it.

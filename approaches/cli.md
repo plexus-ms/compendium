@@ -49,7 +49,7 @@ The checks against the templates run only where the running `plx` is the version
 The verbs are mounted on the forge by the workflows every repo template renders in full ([§ 2 PLX-Delivery](delivery.md)), which call `plx` and `plx-ci` at the version the repo is on, and are run by hand from a checkout otherwise.
 The workflows carry no logic, only the mounts.
 
-`plx-ci` carries what a CI job needs beside the repo's verbs and the ops verbs, at the Plexus version from the same repo: `setup`, the one step that prepares a job of each kind ([§ 2 PLX-Delivery](delivery.md)), and `image`, the `publish` script that makes an app's image ([§ 4 PLX-Delivery](delivery.md)).
+`plx-ci` carries what a CI job needs beside the repo's verbs and the ops verbs, at the Plexus version from the same repo: `setup`, the one step that prepares a job of each kind ([§ 2 PLX-Delivery](delivery.md)), and `image`, which the repo's `publish` runs at its root to make every app's image ([§ 4 PLX-Delivery](delivery.md)).
 Each is one line of a workflow or a script and runnable by hand with the same keys in the environment.
 It is a package of its own so that the CI of one tenant can change without moving every tenant's `plx`.
 

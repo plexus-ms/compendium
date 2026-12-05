@@ -43,12 +43,12 @@ A stack that does not meet a requirement of this page lists the requirement's na
 > - `PLX-Stack/Compose`: Every stack MUST be one compose file, `stack/compose.yaml` in a repo that has one stack and `stacks/<stack>/compose.yaml` for each stack of a repo that has several, which declares every service the stack runs and serves all of the stack's environments.
 > - `PLX-Stack/Layout`: A repo MUST NOT hold both `stack/` and `stacks/`, MUST NOT hold `stacks/` with exactly one directory, and MUST NOT keep a compose file of a stack at its root or inside an app.
 > - `PLX-Stack/SourceRepo`: Every stack MUST have exactly one source repo, the repo that holds its directory.
-> - `PLX-Stack/AppInOneStack`: Every app MUST have its image named in the compose file of exactly one stack of its repo.
+> - `PLX-Stack/AppInStack`: Every app MUST have its image named in the compose file of at least one stack of its repo.
 > - `PLX-Stack/ImageRef`: A stack's compose file MUST name the image of each of its apps as `<registry>/<owner>/<app>:${PLEXUS_TAG}`, the image `PLX-App/ImageName` names, and MUST pin every other image literally.
 > - `PLX-Stack/TenantLabel`: Every service in the stack's compose file MUST carry the label `plexus.tenant=<slug>`.
 > - `PLX-Stack/DevCompose`: The deployer MUST NOT read a stack's `compose.dev.yaml`.
 
-`plx doctor` checks `PLX-Stack/Layout` and `PLX-Stack/AppInOneStack`; of `PLX-Stack/Compose` that every stack has its `compose.yaml`; of `PLX-Stack/ImageRef` that every image naming an app of the repo has that form and every other image holds no interpolation; and of `PLX-Stack/TenantLabel` that every service carries a `plexus.tenant` label with a value, not that the value is the tenant's slug.
+`plx doctor` checks `PLX-Stack/Layout` and `PLX-Stack/AppInStack`; of `PLX-Stack/Compose` that every stack has its `compose.yaml`; of `PLX-Stack/ImageRef` that every image naming an app of the repo has that form, with or without an error message, and every other image holds no interpolation; and of `PLX-Stack/TenantLabel` that every service carries a `plexus.tenant` label with a value, not that the value is the tenant's slug.
 
 A repo with one stack holds it in `stack/`, and the stack has the repo's name.
 A repo with several holds each in `stacks/<stack>/`, and each has the name of its directory, one of which may be the repo's name.
@@ -81,8 +81,10 @@ It is also the only statement of what a stack needs: no manifest beside it lists
 
 The image name is what maps a service to its app: a service runs an app when its image is that app's, `<registry>/<owner>/<app>`, and no service name is special except `migrate` (§ 9.2).
 Several services may run the same app's image, a web process and a worker among them.
+An app belongs to one stack: an app whose image two stacks name is not what the layout is designed for.
 One shared variable, `${PLEXUS_TAG}`, tags every app's image, and the deployer, `plx deploy`, replaces each by the image's digest when it renders the file (§ 6).
 `${PLEXUS_TAG:?set by the deploy}` is the recommended spelling: standard compose interpolation, and anyone running the unrendered file gets that message instead of a silent empty tag.
+An interpolation with an error message, `${PLEXUS_TAG:?…}`, is the same reference and satisfies `PLX-Stack/ImageRef`.
 An image the tenant does not build is pinned in the file, by a tag or a digest, and moves only by a commit.
 
 `compose.dev.yaml`, which a stack's directory may hold, is the services a developer needs locally, a database or a mail catcher, and is what a developer runs with Compose.
@@ -154,7 +156,7 @@ Software the tenant does not build fits without a second mechanism: its stack li
 > - `PLX-Stack/EnvFiles`: The platform MUST provide every value it gives a stack as an environment variable, through two files in the environment's directory on the host: `.env` for non-secret values and `.env.secret` for secrets.
 > - `PLX-Stack/EnvFileLoad`: The stack's compose file MUST load both files via `env_file`, `.env.secret` marked optional.
 > - `PLX-Stack/NoCommittedValues`: The stack's source repo MUST NOT hold deployment values or secrets.
-> - `PLX-Stack/ReservedPrefix`: The stack MUST NOT define keys of its own under the prefix `PLEXUS_`, which is reserved for the bindings the platform provides.
+> - `PLX-Stack/ReservedPrefix`: The stack MUST NOT define keys of its own under the prefix `PLEXUS_`, which is reserved for the bindings the platform and the deployer provide.
 
 `plx doctor` checks `PLX-Stack/EnvFileLoad` on the service that publishes the loopback port and on every service that runs the image of one of the stack's apps, and of `PLX-Stack/NoCommittedValues` that the repo tracks no `.env` and no `.env.secret`.
 

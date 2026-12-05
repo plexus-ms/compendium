@@ -12,7 +12,7 @@ order: 2
 The app contract is the seam between an app and what makes and runs its image: the pipeline that publishes the image, and the stack that names it.
 An **app** is a package that runs: it lives under `apps/<app>/` in its repo, has exactly one Dockerfile at `apps/<app>/Dockerfile`, and builds exactly one image.
 "App" always means software the tenant builds; software it runs without building has no app, only a stack that pins its images ([PLX-Stack](stack.md)).
-An app belongs to the one stack whose compose file names its image (`PLX-Stack/AppInOneStack`), and everything about how it runs, the compose file, its environment, its port, its healthcheck and its profile, is that stack's.
+An app belongs to the stack whose compose file names its image (`PLX-Stack/AppInStack`), and everything about how it runs, the compose file, its environment, its port, its healthcheck and its profile, is that stack's.
 Each requirement says which side it binds: most bind the app, the dev side.
 Where the pipeline or the deployer owes the app something in return, the line names them.
 

@@ -43,11 +43,11 @@ The platform playbook has four plays on the group `platform`:
 The tags give the selectivity of separate playbooks with one order of roles, and the order lives upstream.
 
 The platform playbook is deliberately not a deploy.
-Deploying is the stack playbook's act, keyed by images, while the platform playbook binds stacks to a host and hands them their environment.
+Deploying is the act of `plx deploy` and the stack playbook it runs, keyed by images, while the platform playbook binds stacks to a host and hands them their environment.
 
 Beside the platform playbook, the collection `plexus.platform` ships the **stack playbook**, which deploys one environment of one stack ([§ 6 PLX-Delivery](delivery.md)).
-`plx deploy` runs it, from wherever `plx deploy` runs, a CI job or a person's machine, against the one host the stack's record names; it is never installed on a host.
-It acts as the deploy user, without privilege escalation, and writes nothing on the host but the stack's `compose.yaml` in the environment's directory.
+`plx deploy` renders the stack's compose file and hands it to the stack playbook, which it runs from wherever `plx deploy` runs, a CI job or a person's machine, against the one host the stack's record names; the stack playbook is never installed on a host.
+It acts as the deploy user, without privilege escalation, and writes in the environment's directory the compose file it is handed and its previous copy, and nothing outside that directory.
 It targets no inventory group and is not part of the platform playbook or any of its tags.
 A fresh host is reached as root once (`mise platform -- -u root --limit <host>`), which creates the admins; every later run connects as an admin, and the first of those closes root logins.
 Ops changes are applied by `mise platform` in the tenant's operations repo, dry-run first with `-- --check --diff`.
@@ -106,7 +106,7 @@ Each is under a header line naming its origin, so the first file an operator ope
 The compose setting pins the project name to the directory's name: container, network and volume names derive from the project name, and pinning it keeps them the same wherever compose is invoked from.
 The `PLEXUS_` bindings carry the loopback port the inventory assigned, interpolated by compose ([§ 4 PLX-Stack](../contracts/stack.md)), so the deploy stays port-unaware.
 Because the stack's compose file lists `.env` under `env_file`, the setting and the bindings also appear inside the containers, harmless by construction since the prefix is reserved.
-Three files sit in the environment's directory, and each has exactly one writer: this playbook owns `.env`, the secrets role owns `.env.secret` ([PLX-Secrets](secrets.md)), and the stack playbook owns `compose.yaml`, rendered from the stack's source repo.
+Three files sit in the environment's directory, and each has exactly one writer: this playbook owns `.env`, the secrets role owns `.env.secret` ([PLX-Secrets](secrets.md)), and the stack playbook owns `compose.yaml`, which `plx deploy` renders from the stack's source repo.
 Pass `plexus_up=false` to write the directories without re-creating containers.
 A VM's record may also carry `plexus_deploy_target`, where the deploy reaches it.
 The deploy reads it, per stack and environment, so that each deployment goes to the VM that runs it; a deployment whose record names no target is not deployed.

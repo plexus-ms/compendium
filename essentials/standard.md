@@ -531,7 +531,7 @@ Where the jobs run, the forge's runners or slots on runner hosts of the tenant's
 
 ### § 6.4 Deploy semantics
 
-`plx deploy` resolves every app's image to its digest and runs the stack playbook once per stack, which renders the compose file with the digests pinned, pulls, migrates, brings the stack up, waits for every healthcheck, restores the previous compose file on failure, and stores nothing.
+`plx deploy` renders each stack's compose file with every app's image pinned by digest and hands it to the stack playbook, which writes it into the environment's directory on the host, pulls, migrates, brings the stack up, waits for every healthcheck, restores the previous compose file on failure, and stores nothing.
 Nothing starts an image before its staging deploy, so the deploy's healthcheck and rollback are the image's first check.
 [§ 6 PLX-Delivery](../approaches/delivery.md), prose, since the tooling does it, with the fence around the verb; what the deployer owes a stack is [§§ 6 and 7 PLX-Stack](../contracts/stack.md).
 

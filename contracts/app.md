@@ -69,7 +69,7 @@ Shipping and retention are the platform's job.
 
 In practice the pipeline is the generated `on_push` workflow: one job runs the verbs in one checkout, `publish` last, and a second deploys the app's stack ([§ 2 PLX-Delivery](../approaches/delivery.md)).
 `PLX-App/ImageName` binds the app's side and `PLX-App/DeployedImage` the deployer's: the image's name is the whole contract between the two jobs.
-The deployer resolves that image to its digest and pins the digest in the stack's compose file on the host ([§ 6 PLX-Stack](stack.md)); a deploy by hand names its commit itself ([§ 6 PLX-Delivery](../approaches/delivery.md)).
+The deployer resolves that image to its digest and pins the digest in the stack's compose file it renders for the host ([§ 6 PLX-Stack](stack.md)); a deploy by hand names its commit itself ([§ 6 PLX-Delivery](../approaches/delivery.md)).
 `build-<hash>` is how `publish` finds an image that content already has ([§ 4 PLX-Delivery](../approaches/delivery.md)).
 `<registry>/<owner>` is `ghcr.io/<owner>` on GitHub.
 The Dockerfile is the app's one file about its image, in the app's directory beside its `package.json` or whatever else its toolchain keeps there.

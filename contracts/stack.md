@@ -81,7 +81,7 @@ It is also the only statement of what a stack needs: no manifest beside it lists
 
 The image name is what maps a service to its app: a service runs an app when its image is that app's, `<registry>/<owner>/<app>`, and no service name is special except `migrate` (§ 9.2).
 Several services may run the same app's image, a web process and a worker among them.
-One shared variable, `${PLEXUS_TAG}`, tags every app's image, and the deployer replaces each by the image's digest when it renders the file onto the host (§ 6).
+One shared variable, `${PLEXUS_TAG}`, tags every app's image, and the deployer, `plx deploy`, replaces each by the image's digest when it renders the file (§ 6).
 `${PLEXUS_TAG:?set by the deploy}` is the recommended spelling: standard compose interpolation, and anyone running the unrendered file gets that message instead of a silent empty tag.
 An image the tenant does not build is pinned in the file, by a tag or a digest, and moves only by a commit.
 
@@ -222,18 +222,18 @@ Transient dependency blips are the waiting deploy's problem, and handled there.
 ## § 6 The host
 
 > - `PLX-Stack/HostDirectory`: The platform MUST lay out each environment of a stack in a directory of its own, `/opt/stacks/<stack>-<environment>/` on the environment's host, and the deployer MUST run the environment there as the Compose project `<stack>-<environment>`.
-> - `PLX-Stack/ComposeDelivery`: The deployer MUST bring the stack's compose file to the environment's directory through the stack playbook, rendered from the invoking checkout of the stack's source repo at deploy time with the image of every app pinned by digest, and the platform playbook MUST NOT copy it.
+> - `PLX-Stack/ComposeDelivery`: The deployer MUST render the stack's compose file from the invoking checkout of the stack's source repo at deploy time, with the image of every app pinned by digest, and hand it to the stack playbook, which writes it into the environment's directory, and the platform playbook MUST NOT copy it.
 
 The environment is part of the name for every environment, `production` included, so that one rule names every directory and no environment name is special.
 Since an environment's name holds no `-`, a directory's name splits into stack and environment at its last `-`.
 Container, network and volume names derive from the Compose project name, and naming the project after the directory keeps them the same wherever compose is invoked from.
 Neither the directory nor the project name carries the tenant's slug, since two tenants never share a host ([§ 4 PLX-Tenancy](tenancy.md)).
 
-The directory holds three files, each with exactly one writer: `compose.yaml`, which the deploy renders from the stack's source repo; `.env`, which the platform playbook writes from the stack's record; and `.env.secret`, which the platform playbook resolves from the tenant's vault where the environment has secrets ([§ 3 PLX-Platform](../approaches/platform.md), [PLX-Secrets](../approaches/secrets.md)).
+The directory holds three files, each with exactly one writer: `compose.yaml`, which `plx deploy` renders from the stack's source repo and the stack playbook writes there; `.env`, which the platform playbook writes from the stack's record; and `.env.secret`, which the platform playbook resolves from the tenant's vault where the environment has secrets ([§ 3 PLX-Platform](../approaches/platform.md), [PLX-Secrets](../approaches/secrets.md)).
 The stack's directory in the repo and the environment's directory on the host meet there: the repo brings the run shape, the platform brings the environment, and compose joins them by reading the directory.
 
 The deploy runs from a checkout of the stack's source repo, a CI job or a person's machine, so it has the file.
-Rendering it with each app's image resolved to its digest means the compose file on the host always names exactly the images being deployed, and an image that did not change yields a line that did not change.
+`plx deploy` renders it with each app's image resolved to its digest, which means the compose file on the host always names exactly the images being deployed, and an image that did not change yields a line that did not change.
 
 
 ## § 7 The deploy

@@ -441,7 +441,8 @@ More approaches to testing will follow in the future.
 ### § 4.5 Local environment
 
 Not covered beyond the verb.
-`dev` takes a fresh checkout to a running development environment, and the app's `compose.yaml` runs identically in development with a local `.env` ([§ 3 PLX-App](../contracts/app.md)); development-only services next to it are each app's business today.
+`dev` takes a fresh checkout to a running development environment.
+What a developer runs with Compose is a stack's `compose.dev.yaml`, the services the stack needs locally, and nothing that deploys reads it; the stack's `compose.yaml` is what is deployed and is not run in development ([§ 2 PLX-Stack](../contracts/stack.md)).
 A development machine shares the results of `check` and `test` with CI through the tenant's shared Turbo cache, and never those of `build` and `e2e` ([§ 8 PLX-Delivery](../approaches/delivery.md)).
 
 More approaches to local development environment standardization may follow in the future.

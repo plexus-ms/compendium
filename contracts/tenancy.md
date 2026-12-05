@@ -35,7 +35,7 @@ Substance stays partitioned because the tenant is the trust boundary.
 > - `PLX-Tenancy/SlugEverywhere`: The slug SHOULD appear consistently in the tenant's forge org name, VM hostnames, and vault name.
 
 One greppable name threads through every layer.
-Every deployed service carries it as the label `plexus.tenant=<slug>`, which the app contract requires (`PLX-App/TenantLabel`).
+Every deployed service carries it as the label `plexus.tenant=<slug>`, which the stack contract requires (`PLX-Stack/TenantLabel`).
 The label makes the boundary visible exactly where it otherwise blurs: staring at a host wondering whose service this is.
 The inventory groups are not on the list.
 The shipped playbooks target fixed group names (`platform`, `ci`, `proxmox`, `pbs`, `haproxy`, `guests`; [§ 1 PLX-Platform](../approaches/platform.md)), and a host runs one tenant's services, so the slug on a group would repeat what the repo already says.

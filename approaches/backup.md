@@ -10,7 +10,7 @@ order: 23
 ---
 
 This page is a note: written knowledge about a path Plexus intends to ship, with no primitives behind it yet and therefore no requirements and no code.
-It is here so the design is a decision, not drift, and so the stateful profile's `plexus.backup` label ([`PLX-App/Stateful/BackupLabel`](../contracts/app.md)) has the home it points at.
+It is here so the design is a decision, not drift, and so the stateful profile's `plexus.backup` label ([`PLX-Stack/Stateful/BackupLabel`](../contracts/stack.md)) has the home it points at.
 
 
 ## § 1 The intended path

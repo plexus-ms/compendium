@@ -90,7 +90,7 @@ A verb that applies only to the whole repo accepts a name and ignores it, as a p
 Deploying is no verb of a repo: `deploy` is a command of `plx`, the same for every repo, which launches what `publish` put into the registry ([§ 6 PLX-Delivery](../approaches/delivery.md)).
 `release` is no verb either: the word is kept for cutting a version of a repo.
 Migration is deliberately not a verb: at deploy time the repo is absent and the artifact is what is present.
-Migrating is a capability of the image, declared in the app's compose file (`PLX-App/Stateful/MigrateService`) and invoked by the deploy verb through docker.
+Migrating is a capability of the image, declared in its stack's compose file (`PLX-Stack/Stateful/MigrateService`) and invoked by the deploy through docker.
 Toolchain pinning follows § 2, so setup is `git clone && mise :dev` everywhere.
 
 

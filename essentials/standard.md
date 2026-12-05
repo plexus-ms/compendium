@@ -101,8 +101,8 @@ The modules' kind divides them into `contracts/` and `approaches/`.
   A guarantee that one side relies on from an approach on the other side moves into the contract at that seam, and the approach keeps the how.
 
 #### Requirements and checks
-A **requirement** is one obligation, stated on one line of a module page: a blockquoted bullet that opens with the requirement's name in backticks and a colon, as in `` > - `PLX-App/LoopbackPort`: … ``.
-A name has the form `<module>[/<profile>]/<name>`: the module's code, the profile where the requirement belongs to one, and a name of its own, each segment capitalised, as in `PLX-App/LoopbackPort` and `PLX-App/Stateful/MigrateService`.
+A **requirement** is one obligation, stated on one line of a module page: a blockquoted bullet that opens with the requirement's name in backticks and a colon, as in `` > - `PLX-Stack/LoopbackPort`: … ``.
+A name has the form `<module>[/<profile>]/<name>`: the module's code, the profile where the requirement belongs to one, and a name of its own, each segment capitalised, as in `PLX-Stack/LoopbackPort` and `PLX-Stack/Stateful/MigrateService`.
 A requirement is cited by its name, in code and in prose; section numbers cite the prose around it.
 
 A **check** is a test that `plx doctor` runs in a repo for one requirement (§ 13.4).
@@ -147,13 +147,13 @@ Every repo and every app carries a `PLEXUS.md` marker at its root (`PLX-Repo/Mar
 ```markdown
 ---
 templates: [app-nextjs]
-deviations: [PLX-App/Stateful/MigrateService]
+deviations: [PLX-Stack/Stateful/MigrateService]
 name: shop
 profile: stateful
 ---
 
 - Free-form prose: what this app is, how to find your way.
-- `PLX-App/Stateful/MigrateService`: the image migrates its own schema on startup and offers no separate migrate step.
+- `PLX-Stack/Stateful/MigrateService`: the image migrates its own schema on startup and offers no separate migrate step.
 ```
 
 The frontmatter is the unit's configuration, one flat map, and three of its keys are reserved.
@@ -462,18 +462,18 @@ Approaches to coding agents will follow in the future.
 
 ## § 5 Application
 
-The seam between dev and ops, made explicit as a contract every app satisfies in one of its profiles.
+The seam between dev and ops, made explicit as two contracts: what an app owes the pipeline that makes its image, and what a stack, the unit of deployment, and the host owe each other in one of the stack's profiles.
 
 ### § 5.1 App contract
 
-What the platform relies on for every app: run shape in a compose file, environment through two files, one HTTP port on loopback, a healthcheck in the compose file, logs on stdout.
-An app the tenant builds adds a Dockerfile; every app reaches the platform through a pipeline of the verbs.
-[§§ 1 to 7 PLX-App](../contracts/app.md).
+What the pipeline relies on for every app: a package under `apps/<app>/` with a marker, one Dockerfile at `apps/<app>/Dockerfile`, one image named by its commit and the hash of its build, logs on stdout, and a pipeline of the verbs.
+How an app runs is its stack's (§ 5.4).
+[PLX-App](../contracts/app.md).
 
 ### § 5.2 Profiles
 
-Every app takes exactly one profile of the app contract and names it in its marker.
-`stateless` is for apps holding no state ([§ 8 PLX-App](../contracts/app.md)); `stateful` is for apps with data services of their own, with backup labels, an idempotent one-shot `migrate`, expand/contract discipline, and a seed entry point ([§ 9 PLX-App](../contracts/app.md)).
+Every stack takes exactly one profile of the stack contract and names it in its marker.
+`stateless` is for stacks holding no state ([§ 8 PLX-Stack](../contracts/stack.md)); `stateful` is for stacks with data services of their own, with backup labels, an idempotent one-shot `migrate`, expand/contract discipline, and a seed entry point ([§ 9 PLX-Stack](../contracts/stack.md)).
 Further profiles append here as they are needed.
 
 ### § 5.3 Background jobs
@@ -677,7 +677,7 @@ Immutable, provenance-attested packages, movable tags named as the accepted edge
 ### § 10.3 Network isolation
 
 Not covered beyond tenancy.
-Tenants are separated by hypervisor and never share a VM ([§ 4 PLX-Tenancy](../contracts/tenancy.md)); apps publish to loopback only and reach the world through the proxy ([`PLX-App/LoopbackPort`](../contracts/app.md)); isolation between guests of one hypervisor is still to be written.
+Tenants are separated by hypervisor and never share a VM ([§ 4 PLX-Tenancy](../contracts/tenancy.md)); apps publish to loopback only and reach the world through the proxy ([`PLX-Stack/LoopbackPort`](../contracts/stack.md)); isolation between guests of one hypervisor is still to be written.
 
 ### § 10.4 Vulnerabilities
 
@@ -716,7 +716,7 @@ A stateless app is reconstructable from git and the registry; a host from the pl
 ### § 11.5 Operating databases
 
 Not covered yet.
-The stateful profile defaults to one database container per app that dies with it ([`PLX-App/Stateful/OwnDatabase`](../contracts/app.md)); upgrades of the engine, tuning, and when a shared instance is warranted are still to be written.
+The stateful profile defaults to one database container per app that dies with it ([`PLX-Stack/Stateful/OwnDatabase`](../contracts/stack.md)); upgrades of the engine, tuning, and when a shared instance is warranted are still to be written.
 
 ### § 11.6 Retention and deletion
 
@@ -751,7 +751,7 @@ Today a failed deploy alerts as the failing CI job, hosts mail failed units to a
 ### § 12.5 Uptime
 
 Not covered yet.
-An app's healthcheck is declared in its compose file and run by the container engine on the host ([`PLX-App/Healthcheck`](../contracts/app.md)), and the proxy refuses `/healthz` from outside ([PLX-Ingress](../approaches/ingress.md)).
+An app's healthcheck is declared in its compose file and run by the container engine on the host ([`PLX-Stack/Healthcheck`](../contracts/stack.md)), and the proxy refuses `/healthz` from outside ([PLX-Ingress](../approaches/ingress.md)).
 What an external monitor watches, and how it learns that an app is down, is still to be written.
 
 ### § 12.6 Capacity

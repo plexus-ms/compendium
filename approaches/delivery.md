@@ -197,12 +197,12 @@ It is generated from `repo-turbo` like a tenant's web repo and takes its arrange
 ## § 6 Deploy semantics
 
 This section binds every repo that deploys: app repos through their pipeline, the operations repo for the third-party apps under its `apps/`.
-It describes what the shared deploy verb (`plx deploy`, [PLX-CLI](cli.md)) does, so the contract requirements riding on it ([`PLX-App/Healthcheck`](../contracts/app.md), [§ 9.2 PLX-App](../contracts/app.md)) make sense.
+It describes what the shared deploy verb (`plx deploy`, [PLX-CLI](cli.md)) does, so the contract requirements riding on it ([`PLX-Stack/Healthcheck`](../contracts/stack.md), [§ 9.2 PLX-Stack](../contracts/stack.md)) make sense.
 The verb's behaviour is documented here rather than required; the contracts it serves are what carry requirements.
 
 The verb stages the rendered compose file on the host, pulls, runs `migrate` where the file declares it, swaps the file into place, brings the app up and waits for its healthcheck, and on failure restores the previous file and brings that up again; each step is one line of shell over ssh, and the header of `deploy.ts` in `tooling` states them.
 It renders the app's `compose.yaml` from the invoking checkout onto the host, pinning the image ref in place of `${PLEXUS_DEPLOYMENT_IMAGE}`, and the commit in place of `${PLEXUS_COMMIT_SHA}` where it is given one and the file uses the placeholder ([§ 3 PLX-App](../contracts/app.md)).
-Before staging, it refuses a rendered file whose app service declares no `healthcheck` (`PLX-App/Healthcheck`), which it could never see turn healthy, and never reaches the host.
+Before staging, it refuses a rendered file whose app service declares no `healthcheck` (`PLX-Stack/Healthcheck`), which it could never see turn healthy, and never reaches the host.
 A failure anywhere before the swap, a pull or a migrate, leaves the host exactly as it was, so the previous deployment keeps serving from its own compose file; the failing job is the alert.
 The verb ends without pulling or restarting when the host already serves the app from the same rendered file, healthy.
 A ref that names the image already live is the same deployment: `publish` tags every app's image with the commit, an unchanged app's among them, so the verb compares the images and not their refs.
@@ -221,7 +221,7 @@ A richer channel is an observability concern (§ 12.4 PLX).
 
 Rollback's limit: it re-ups the previous image; it never reverses a migration.
 By the time the healthcheck fails, `migrate` has already run, and the old code comes back up against the new schema.
-That is sound only because the stateful profile makes it sound: every migration is backward-compatible with the release currently in production (`PLX-App/Stateful/ExpandContract`).
+That is sound only because the stateful profile makes it sound: every migration is backward-compatible with the release currently in production (`PLX-Stack/Stateful/ExpandContract`).
 For the rare deploy that deliberately breaks that discipline, reverting is a restore from backup, not a re-up.
 
 A *first* deploy has no previous compose file: if the app service does not turn healthy, the verb fails loudly, and bringing a new app up is the operator's supervised act.

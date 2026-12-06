@@ -171,6 +171,7 @@ Software the tenant does not build fits without a second mechanism: its stack li
 `plx doctor` checks `PLX-Stack/EnvFileLoad` on the service that publishes the loopback port and on every service that runs the image of one of the stack's apps, and of `PLX-Stack/NoCommittedSecrets` that the repo tracks no `.env` and no `.env.secret`.
 It checks `PLX-Stack/EnvironmentFile`, of `host` its form and not that the host answers, refusing a number or a boolean under `env` with the advice to quote it, and of its last clause that neither `env` nor `secrets` lists `COMPOSE_PROJECT_NAME` or any name under `PLEXUS_`; and it checks `PLX-Stack/EnvironmentParity`.
 It checks of `PLX-Stack/EnvironmentCoverage` that every variable interpolated in a value of the compose file is listed under `env` of every environment file; it reads no key of the compose file, and not how a secret reaches a container.
+A compose file that interpolates a name under `PLEXUS_` which the tools list as provided to no stack is reported by `plx doctor` and refused by the deploy, with the name to read in its place; what an image knows of its commit and version it reads from its own environment ([§ 10 PLX-App](app.md)).
 It checks `PLX-Stack/FileNamesDeclared` and `PLX-Stack/DeclaredHasFile`, the files and the declaration, not the branches.
 
 The seam is "the deployer hands the stack an environment", and the environment is a file beside the stack.

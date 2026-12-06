@@ -117,6 +117,7 @@ The declaration is the one place that orders the environments: `staging` and `pr
 Every environment file of the repo's stacks names a declared environment, and every declared environment has a file in at least one stack (`PLX-Stack/FileNamesDeclared`, `PLX-Stack/DeclaredHasFile`).
 Which host an environment *is*, which hostname, which values, is its file beside each stack ([§ 3 PLX-Stack](../contracts/stack.md)), one file per stack and environment, so a deploy reads only its own repo.
 A stack without a file for an environment has no deployment there, and a push to that environment's branch publishes its apps' images and deploys nothing of it.
+A repo that declares no environment has no pipeline of images and no deploy workflow, and `plx deploy` refuses it.
 Two environments may share a VM or take one each, since both sit inside one tenant's trust domain and [PLX-Tenancy](../contracts/tenancy.md) partitions tenants, not environments.
 The workflows are rendered from the declaration, so an edit of it is followed by `plx apply` (§ 1.4 PLX).
 
@@ -253,8 +254,7 @@ On failure it restores the files it replaced together and brings the stack up ag
 The header of the stack playbook in `tooling` states its steps.
 
 A failure before `up`, a pull or a migrate, leaves the running containers as they were, so the previous deployment keeps serving; the failing job is the alert.
-Because every app's image is pinned by digest, an image that did not change yields a line of the file that did not change, and Compose decides per container what to re-create.
-A promotion therefore restarts only the services whose image or configuration changed, and the operations repo's deploy of every stack on every push restarts only what changed.
+Since every app's image is pinned by digest, a promotion restarts only the services whose image or configuration changed, and so does the operations repo's deploy of every stack on every push.
 
 The deploy reads everything from git (the compose file and the environment's file), from the vault (the secrets) and from the host (`docker ps` is runtime truth) and stores nothing.
 "Which release is live" is the running container's image, queryable from reality, which carries the repo's version and the commit it was built from (§ 9), and equally the digest pinned in the compose file the host serves from.
@@ -290,7 +290,7 @@ The exit code decides: one stack's failure stops no other's deploy and fails the
 A signal to `plx deploy` stops every playbook run, reports the stacks it stopped as interrupted and ends non-zero, and a playbook run that takes more than an hour is stopped and fails.
 Arguments after `--` reach every playbook run, and what the playbook refuses is in its header.
 Two deploys of one environment at once are not supported and can both fail, so whoever deploys by hand keeps clear of the pipeline's run.
-Hand-run, it is `plx deploy --environment <name>` in any repo's checkout, and the person needs `ansible-playbook`, the collection, ssh access to the host as the deploy user, a session of the vault's CLI where the environment has secrets, and Docker with buildx logged in to the registry where a stack with a file for the environment runs an app of the repo, all only where some stack has one.
+Hand-run, it is `plx deploy --environment <name>` in any repo's checkout, which refuses a name the repo does not declare, and the person needs `ansible-playbook`, the collection, ssh access to the host as the deploy user, a session of the vault's CLI where the environment has secrets, and Docker with buildx logged in to the registry where a stack with a file for the environment runs an app of the repo, all only where some stack has one.
 `plx -n deploy …` reads everything, the digests among them, and runs each stack's playbook with `--check --diff`: it reaches the host, changes nothing there, and keeps the rendered files in a temporary directory it names, and the `ansible-playbook` command it prints, without `--check --diff`, is the deploy, which is what makes a forge-less deploy possible, with or without the tool.
 The deploy host is substance: the `host` of the environment's file ([§ 3 PLX-Stack](../contracts/stack.md)).
 It is reached over the tenant's overlay network or a public forward, whichever the tenant's platform provides (§ 8).

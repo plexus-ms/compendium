@@ -56,7 +56,7 @@ It accepts a job `deploy`, and the job `repo` that publishes images in `on_push`
 It does the logins to the forge's registries, finds the caches, joins the overlay on a forge runner, mints the token of the tenant's GitHub App for the jobs that need one, for the one repo and the permissions they need, and hands a later step the secrets it needs (§ 8); its header in `tooling` states its steps.
 Actions of third parties appear where a step needs one, the checkout, mise, the upload of a failed suite's results and a package repo's `changesets/action`, each pinned by the template to a commit.
 
-**An app repo** carries three workflows, which `repo-turbo` renders, and one more for each environment that promotes itself (§ 3).
+**An app repo** carries `on_commit` and `on_pr`, which `repo-turbo` renders, `on_push` where it declares an environment, and one more workflow for each environment that promotes itself (§ 3).
 Their triggers are rendered from the environments the repo declares, each branch `env/<name>` listed by its name.
 
 | Workflow | Started by | The job `repo` runs | Then |
@@ -70,7 +70,7 @@ Where a suite fails, the job keeps the suites' `test-results/` as an artifact of
 
 `on_commit` runs `test` on a branch before a pull request exists, so that a failing check or test is known early and nothing is built for work in progress; where the developer's machine writes the shared cache, a push whose hook ran the same `test` costs the job a replay (§ 8).
 `on_commit` and `on_pr` start no run for a change to nothing but Markdown, and the next run that does start loses nothing, since the hashes see past it.
-A newer push to the same ref cancels a running job `repo`, `publish` included, in all three workflows, since nobody waits for the older commit's verdict.
+A newer push to the same ref cancels a running job `repo`, `publish` included, in each of them, since nobody waits for the older commit's verdict.
 
 **A package repo**, `repo-turbo` with `publishes_packages`, carries `on_pr` and `on_push`, and no `on_commit`, since its `main` admits nothing but pull requests.
 `on_pr` runs the job `repo` through `test`, and the jobs of § 5 beside it.
@@ -119,7 +119,7 @@ Which host an environment *is*, which hostname, which values, is its file beside
 A stack without a file for an environment has no deployment there, and a push to that environment's branch publishes its apps' images and deploys nothing of it.
 A repo that declares no environment has no pipeline of images and no deploy workflow, and `plx deploy` refuses it.
 Two environments may share a VM or take one each, since both sit inside one tenant's trust domain and [PLX-Tenancy](../contracts/tenancy.md) partitions tenants, not environments.
-The workflows are rendered from the declaration, so an edit of it is followed by `plx apply` (§ 1.4 PLX).
+The workflows are rendered from the declaration, so an edit of it is followed by `plx apply` (§ 1.4 PLX); an invalid declaration renders as none, which removes the pipeline's workflows, and `plx doctor` reports it.
 
 **Environment branches.**
 Each declared environment has its branch, `env/<name>`, which comes into being with the first promotion to it.
@@ -132,16 +132,16 @@ An emergency is handled by a person with plain git and is no feature of any tool
 Promoting an environment moves its branch to where its declared source is.
 `plx promote <name>` fetches, then fast-forwards `env/<name>` on the forge to the head of `main` or of `env/<source>` as the remote has it, and creates the branch where it does not exist yet.
 It takes no other argument and has no override, and it refuses a name the repo does not declare, a move that is no fast-forward, and a shallow clone whose history cannot tell.
-Its push, like `plx release`'s, runs no git hook of the repo: a hook gates what a person pushes, and a promotion pushes a commit the remote already has.
+Its push, like `plx release`'s, runs no pre-push hook of the repo.
 It refuses as well when the branch of its source does not exist yet, and says to promote the source first; until then an auto-promotion has nothing to follow.
 Where the branch already stands at its source, it moves nothing and says so.
 What it makes is one push, which git itself refuses when it is no fast-forward, so a person without the tool promotes `staging` of the example with `git fetch origin` and `git push origin origin/main:refs/heads/env/staging`.
 An environment with `auto_promote: true` is promoted by a workflow the template renders for it, after every green run on the branch it promotes from: the run of `test` on `main` (§ 2), or the pipeline's run, through its deploy, on `env/<source>`.
 The meaning is the same for every source, and so is the push, which fails and moves nothing where the branch cannot fast-forward.
 The promotion's job ends without promoting where the head of the source is no longer the commit of the run it follows, since the run of that newer commit promotes it; `plx promote` by hand promotes the head of the source.
-A branch therefore receives only a commit whose run on its source was green, and a push to `main` that starts no run, such as one that changes nothing but Markdown (§ 2), promotes nothing until the next run that does.
+A branch the job promotes therefore receives the commit whose run on its source was green, save for the window between the job's comparison and its push, in which a newer push to the source is promoted as well; and a push to `main` that starts no run, such as one that changes nothing but Markdown (§ 2), promotes nothing until the next run that does.
 The job's one condition is the followed run's outcome, not a name.
-The promoting push is made with the token of the tenant's GitHub App (§ 8) from a checkout of the whole history, so that it starts the pipeline on `env/<name>`: a push with a workflow's own token starts no workflow.
+The promoting push is made with the token of the tenant's GitHub App (§ 8), so that it starts the pipeline on `env/<name>`: a push with a workflow's own token starts no workflow; the job's checkout takes the whole history, from which `plx promote` tells a fast-forward.
 The forge runs a promotion workflow from the default branch's copy alone, so a repo whose default branch is not `main` has none (`PLX-Delivery/DefaultBranch`).
 
 The model: **the unit of deployment is the stack; the unit of promotion is the repo.**
@@ -269,7 +269,7 @@ The alert is deliberately minimal: hand-run, it is the deploy's nonzero exit and
 A richer channel is an observability concern (§ 12.4 PLX).
 
 Rollback's limit: it re-ups the previous images; it never reverses a migration.
-By the time a healthcheck fails, `migrate` has already run, and the old code comes back up against the new schema.
+Where the compose file changed, `migrate` has already run by the time a healthcheck fails, and the old code comes back up against the new schema.
 That is sound only because the stateful profile makes it sound: every migration is backward-compatible with the release the environment currently runs (`PLX-Stack/Stateful/ExpandContract`).
 For the rare deploy that deliberately breaks that discipline, reverting is a restore from backup, not a re-up.
 
@@ -305,7 +305,7 @@ A failed deploy parks promotion, and recovery is named, not improvised.
 After the rollback and alert (§ 6), the environment's branch is ahead of what actually runs, until a deploy of the branch goes through.
 Closing the gap is the operator's move, using mechanisms that already exist: re-run the failed job (same SHA, same artifact) once the cause is fixed, invoke the hand-runnable deploy verb directly, or promote a fix, whose deploy deploys every stack of the repo again (§ 6).
 A red run on an environment's branch, its deploy above all, directly falsifies that the branch is ready for the environments that promote from it, hence the promotion freeze.
-An environment that promotes itself is promoted only after a green run on its source, and only to the commit that ran (§ 3), so the freeze is kept for it without a person's act.
+An environment that promotes itself is promoted only after a green run on its source, and to the commit that ran but for a short window (§ 3), so the freeze is kept for it without a person's act; a hand-run promotion is the person's to keep it for.
 
 
 ## § 8 Where the jobs run
@@ -437,10 +437,10 @@ The version of a commit is the highest semver among the tags reachable from it, 
 A commit after a tag carries that tag's version, so a version names its release and every commit after it until the next.
 A package a repo publishes keeps its own semver, by changesets, in its `package.json` (§ 5).
 
-**Releasing** is `plx release [major|minor|patch]`, `minor` where no step is given.
+**Releasing** is `plx release [major|minor|patch]`, `minor` where no step is given, run by someone logged in to `gh`.
 It fetches, computes the next version from the version of `origin/main`, tags `origin/main` with it, pushes the tag, and creates a release on the forge that lists the subjects of the commits since the previous tag.
 It moves no branch and touches no file, and its tag is lightweight; the first release of a repo without tags is `0.1.0`.
-It refuses where `origin/main` holds no commit since the previous version, and a run that failed after pushing the tag is finished by running it again.
+It refuses where `origin/main` holds no commit since the previous version, and a run that failed after pushing the tag is finished by running it again while `origin/main` still stands at the tag, and cuts the next version otherwise.
 The release is an ordinary one, which can be edited, and not immutable like the releases that lock the Plexus version's tags (§ 1.6 PLX); immutable releases of a repo's own versions are a deferred decision (§ 6.11 PLX).
 
 Releasing and promoting are separate acts.

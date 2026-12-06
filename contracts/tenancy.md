@@ -65,8 +65,8 @@ Co-locating it in one arbitrary app repo would be an asymmetry every second read
 
 Within an app repo, the monorepo's benefits remain direct: apps and the packages they share version together, cross-cutting changes land as one atomic commit, and it is safe because a repo is one access boundary.
 With several stacks in one repo, deploys are per stack and promotion is repo-wide; a product that persistently needs its own release cadence is the one reason to give it its own repo within the tenant's org.
-Adding a stack to the tenant therefore touches two repos: the stack itself lands in its source repo, and its host, loopback port, and env values land as one inventory record per environment in the operations repo ([PLX-Ingress](../approaches/ingress.md)).
-That is the design working, not friction: the ops-side act of binding a stack to a host is explicit and reviewed.
+Adding a stack to the tenant touches its source repo alone: the stack, its compose file and an environment file per environment land there together, each file naming the host it deploys to ([§ 3 PLX-Stack](stack.md)).
+The host was prepared once for any stack by the operations repo's playbook ([PLX-Platform](../approaches/platform.md)), so binding a stack to a host is a line of the environment's file, reviewed with the stack's code.
 
 
 ## § 4 Arrangements between tenants

@@ -439,7 +439,8 @@ A package a repo publishes keeps its own semver, by changesets, in its `package.
 
 **Releasing** is `plx release [major|minor|patch]`, `minor` where no step is given.
 It fetches, computes the next version from the version of `origin/main`, tags `origin/main` with it, pushes the tag, and creates a release on the forge that lists the subjects of the commits since the previous tag.
-It moves no branch and touches no file; the first release of a repo without tags is `0.1.0`.
+It moves no branch and touches no file, and its tag is lightweight; the first release of a repo without tags is `0.1.0`.
+It refuses where `origin/main` holds no commit since the previous version, and a run that failed after pushing the tag is finished by running it again.
 The release is an ordinary one, which can be edited, and not immutable like the releases that lock the Plexus version's tags (§ 1.6 PLX); immutable releases of a repo's own versions are a deferred decision (§ 6.11 PLX).
 
 Releasing and promoting are separate acts.
@@ -452,7 +453,7 @@ To release and ship, a person runs `plx release`, then promotes each environment
 The pipeline bakes into every app's image the three variables `PLX-App/ImageVariables` names, the build commit and the build hash when the image is first made from a build output, and the version each time it makes the image for a version.
 None of the three is an input of the Turbo build, so none causes a rebuild: a new version or a new commit changes no build hash.
 An image is looked up by the hash of its build and its version (§ 4): where the build hash has an image under another version, the new image is made from it by adding the version, without building its content again, and it keeps the build commit and the build hash it was first made with.
-The pipeline's checkout on `env/<name>` fetches the tags and the whole history, so that the version it computes is the commit's.
+The pipeline's checkout on `env/<name>` fetches the tags and the whole history, so that the version it computes is the commit's, and the image step refuses a shallow clone, which cannot tell it, instead of answering `0.0.0`.
 No step of the pipeline treats one environment differently from another for versions: the version is the commit's, wherever it runs.
 A deploy that first sees a new tag therefore gives every app a new image, and restarts every service that runs one (§ 6).
 The deploy delivers no version and no commit to a container (§ 6), so what an app knows of them is its image's ([§ 10 PLX-App](../contracts/app.md)).

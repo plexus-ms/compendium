@@ -1,12 +1,12 @@
 ---
 title: PLX-Platform – the operations platform
 short_title: PLX-Platform
-description: A tenant's hosts as code — the plexus.host baseline and the plexus.platform roles, mounted as one tagged playbook the collection ships and the tenant's operations repo imports; the stack record that binds a stack's environment to a host; and the stack playbook that deploys it.
+description: A tenant's hosts as code — the plexus.host baseline and the plexus.platform roles, mounted as one tagged playbook the collection ships and the tenant's operations repo imports, which prepares a host for stacks and knows none; the stack playbook that lays out an environment and deploys it; and what a deploy key can do on its host.
 code: PLX-Platform
 maturity: standard
 binds: host
 depends: [PLX-Tenancy]
-consumes: [PLX-Host, PLX-Stack, PLX-Environment]
+consumes: [PLX-Host, PLX-Stack]
 order: 20
 ---
 
@@ -18,7 +18,7 @@ A tenant's playbook file is to the collection's playbook what a workflow wrapper
 
 The platform starts on top of a host that exists ([PLX-Host](../contracts/host.md)).
 How it comes to exist is the infrastructure layer's business ([PLX-Infrastructure](infrastructure.md) for tenants on hardware of their own), and this module is the same either way.
-The playbooks, the host baseline, and the stack record with the stack lifecycle are this module.
+The playbooks, the host baseline, and the prepared host with the lifecycle of an environment on it are this module.
 Ingress ([PLX-Ingress](ingress.md)) and secrets delivery ([PLX-Secrets](secrets.md)) are the two substitutable pieces on top of it, each a module of its own, and the stances on [scheduled jobs](scheduling.md) and [host lifecycle](host-lifecycle.md) are notes.
 
 
@@ -32,27 +32,27 @@ The playbook is re-runnable in whole at any time against any host of the group, 
 One playbook per layer: `plexus.platform.playbook` for the app hosts, and beside it `plexus.infrastructure.playbook` ([PLX-Infrastructure](infrastructure.md)) for a tenant that has that layer.
 These two target fixed inventory groups, so that the playbook can be shipped rather than templated.
 The CI layer's, `plexus.ci.playbook`, targets no group and takes no inventory: a runner host runs it on itself ([§ 8 PLX-Delivery](delivery.md)).
-The platform playbook has four plays on the group `platform`:
+The platform playbook runs on the group `platform`, in this order:
 
 - the host baseline (§ 2, tagged `host`);
-- the platform roles (tagged `platform`: `deploy_user`, `caddy`, `ingress`, `secrets`, `apps`);
-- the lock-down roles that have to run after everything that opens a port (`firewall`, `sshd`, tagged `host`);
-- a report that fails the host for every stack environment that did not start (tagged `platform` and `apps`), after the lock-down, so that a failed start never leaves a host without its firewall and sshd settings.
+- the platform roles (tagged `platform`), which prepare the host for stacks (§ 3) and run the proxy ([PLX-Ingress](ingress.md));
+- the lock-down roles that have to run after everything that opens a port (`firewall`, `sshd`, tagged `host`).
 
-`--tags apps,secrets` is the everyday pass, `--tags platform` the layer without the baseline, `--limit <host>` one host; `--list-tags` prints the rest.
+`--tags platform` is the layer without the baseline, `--limit <host>` one host; `--list-tags` prints the rest.
 The tags give the selectivity of separate playbooks with one order of roles, and the order lives upstream.
 
 The platform playbook is deliberately not a deploy.
-Deploying is the act of `plx deploy` and the stack playbook it runs, keyed by images, while the platform playbook binds stacks to a host and hands them their environment.
+Deploying is the act of `plx deploy` and the stack playbook it runs, keyed by images and by the environment's file, while the platform playbook prepares a host for any stack and knows none.
+It runs when a host is set up or the operations repo takes a version, never because a stack or one of its environments changed.
 
-Beside the platform playbook, the collection `plexus.platform` ships the **stack playbook**, which deploys one environment of one stack ([§ 6 PLX-Delivery](delivery.md)).
-`plx deploy` renders the stack's compose file and hands it to the stack playbook, which it runs from wherever `plx deploy` runs, a CI job or a person's machine, against the one host the stack's record names; the stack playbook is never installed on a host.
-It acts as the deploy user, without privilege escalation, and writes in the environment's directory the compose file it is handed and its previous copy, and nothing outside that directory.
+Beside the platform playbook, the collection `plexus.platform` ships the **stack playbook**, which lays out and deploys one environment of one stack (§ 3, [§ 6 PLX-Delivery](delivery.md)).
+`plx deploy` renders the stack's compose file and hands it, with the environment's file, to the stack playbook, which it runs from wherever `plx deploy` runs, a CI job or a person's machine, against the one host the environment's file names; the stack playbook is never installed on a host.
+It acts as the deploy user, with no privilege escalation but the one sudo rule that reloads the proxy (`PLX-Stack/PreparedHost`), and writes the environment's directory, the environment's route fragment and the lock under `/opt/stacks`, and nothing else.
 It targets no inventory group and is not part of the platform playbook or any of its tags.
 A fresh host is reached as root once (`mise platform -- -u root --limit <host>`), which creates the admins; every later run connects as an admin, and the first of those closes root logins.
 Ops changes are applied by `mise platform` in the tenant's operations repo, dry-run first with `-- --check --diff`.
 No playbook of a layer is mounted on CI: those act as root on every host, so an operator applies them, and a runner host its own.
-The stack playbook is no playbook of a layer: it acts as the deploy user on one host, which is why CI runs it.
+The stack playbook is no playbook of a layer: it acts as the deploy user on one host, which is why CI runs it, under the trade-off of § 3.
 Ansible skips `command` tasks in check mode, so pull, up, and login only show in the real run.
 The opt-in roles of the baseline (`hostname`, `netbird`, `alloy`) run where the inventory sets `<role>_enabled`, and `mail` where `mail_smtp` is set.
 The shipped playbook therefore lists them unconditionally and the tenant decides per group or host.
@@ -82,43 +82,48 @@ The roles are the one encoding of how a host is set up; nothing is done by hand 
 Runtime truth is the host, never a file: what runs is what `docker ps` says, and a `.env` on the host can be stale.
 
 
-## § 3 The stack record and the stack lifecycle
+## § 3 The prepared host and the lifecycle of an environment
 
-> - `PLX-Platform/StackRecord`: Every deployment a tenant runs, a stack in an environment, MUST have one record in the tenant's inventory (`apps[]`) naming the stack, its source repo (`apps[].repo`), its host (`apps[].host`), and its loopback port (`apps[].loopback_port`).
 > - `PLX-Platform/UniqueStackName`: Stack names MUST be unique per tenant and environment, across all of its repos.
-> - `PLX-Platform/RecordValues`: Non-secret values the platform provides to a stack MUST be declared in its record (`apps[].env`).
 
-The inventory keeps its records under `apps[]`, and a record's `name` is the stack's name.
-A record names its environment (`apps[].environment`), and one stack has one record per environment it runs in.
-The environment's directory on the host is `<deploy root>/<stack>-<environment>`, `/opt/stacks/shop-production` and `/opt/stacks/shop-staging` for the stack `shop`, and the compose project is named the same (`PLX-Stack/HostDirectory`).
-The platform playbook writes the record's values to `.env` in that directory, and is that file's only writer.
+The platform playbook prepares a host for stacks and knows none (`PLX-Stack/PreparedHost`).
+It makes the deploy user and the directory `/opt/stacks`, owned by that user; a directory of route fragments that the proxy's root configuration imports and the deploy user may write ([PLX-Ingress](ingress.md)); and one sudo rule that lets the deploy user reload the proxy and nothing else.
+It reads no stack, no environment and no record of either, and it writes nothing under `/opt/stacks`.
 
-The record is the platform's whole knowledge of a deployment, and the stack's name is the join key across repos.
-The inventory record, the compose project, and the host directory all key on it, which is why it is unique per tenant rather than per repo.
-An environment adds a second record for the same stack, with its own host, port, values and secret pointers, on the same VM or another.
-The record is also what the deployer reads: which host a stack's environment lives on is this record's `plexus_deploy_target`, read by the deploy ([§ 6 PLX-Delivery](delivery.md)).
-The record is the object of [PLX-Environment](../contracts/environment.md), the contract between the deployer and the platform.
-From the record the platform playbook lays out the environment's directory on the host and writes `.env` there.
-It changes and removes no directory under the deploy root that it did not lay out under that name.
-It logs the deploy user in to the registry, and pulls and starts the stack once the deploy has placed its `compose.yaml`; a fresh host stays provisioned-but-empty until the first deploy ([§ 6 PLX-Delivery](delivery.md)).
-`.env` is written in three sections, compose's own setting, the reserved `PLEXUS_` bindings, then the values from `apps[].env`.
-Each is under a header line naming its origin, so the first file an operator opens explains itself.
-The compose setting pins the project name to the directory's name: container, network and volume names derive from the project name, and pinning it keeps them the same wherever compose is invoked from.
-The `PLEXUS_` bindings carry the loopback port the inventory assigned, interpolated by compose ([§ 4 PLX-Stack](../contracts/stack.md)), so the deploy stays port-unaware.
-Because the stack's compose file lists `.env` under `env_file`, the setting and the bindings also appear inside the containers, harmless by construction since the prefix is reserved.
-Three files sit in the environment's directory, and each has exactly one writer: this playbook owns `.env`, the secrets role owns `.env.secret` ([PLX-Secrets](secrets.md)), and the stack playbook owns `compose.yaml`, which `plx deploy` renders from the stack's source repo.
-Pass `plexus_up=false` to write the directories without re-creating containers.
-A VM's record may also carry `plexus_deploy_target`, where the deploy reaches it.
-The deploy reads it, per stack and environment, so that each deployment goes to the VM that runs it; a deployment whose record names no target is not deployed.
+The stack playbook lays an environment out the first time it deploys it, and every later deploy writes the same files again.
+It creates the environment's directory, `/opt/stacks/<stack>-<environment>/`, `/opt/stacks/shop-production` and `/opt/stacks/shop-staging` for the stack `shop`, and the compose project is named the same (`PLX-Stack/HostDirectory`).
+It writes `.env` from the values under `env` of the environment's file, with the project name and, where the environment has a `hostname`, its loopback port; `.env.secret` from the pointers under `secrets` ([PLX-Secrets](secrets.md)); the environment's route ([PLX-Ingress](ingress.md)); and the compose file `plx deploy` rendered ([§ 6 PLX-Delivery](delivery.md)).
+It keeps the previous copy of each file of the directory before it changes any, and a run in which nothing changed changes no file, reloads nothing and re-creates no container.
+Because the stack's compose file lists `.env` under `env_file`, the project name and the port also appear inside the containers, harmless by construction since the prefix `PLEXUS_` is reserved.
+
+The loopback port is state of the host, not of the repo.
+The stack playbook allocates it when it first lays out an environment that has a `hostname`: the lowest port of a fixed range that no other directory under `/opt/stacks` holds in its `.env`.
+It keeps the port in the environment's `.env`, and an environment that has a port keeps it for good.
+The port, the hostname's claim ([§ 1 PLX-Ingress](ingress.md)) and the route are written under one lock file under `/opt/stacks`, so that two first deploys started at once end with different ports; a run that finds the lock held waits for it.
+Nothing on the host keeps state about stacks outside the directories under `/opt/stacks` and the route fragments: no registry and no state file, the directories are the memory.
+
+An environment whose file was deleted, or whose stack left its repo, keeps running on its host.
+Removing it, its directory, its containers and its route, is a manual act: no tool does it, and no deploy removes anything.
+
+Stack names are unique per tenant and environment because the environment's directory and its compose project key on `<stack>-<environment>`.
+Two repos with a stack of the same name, deploying the same environment to one host, would write into one directory, and nothing on the host could tell them apart.
+
+**A deploy key is root on its host.**
+Whoever hands a compose file to a rootful Docker daemon is root on that host, since a compose file can mount the host's filesystem and run a privileged container.
+The key that reaches a host as the deploy user is therefore root there, whatever the deploy user's own rights, and so is whoever holds it ([§ 4 PLX-Secrets](secrets.md) for who that is).
+The trade-off is accepted in writing.
+
+Deferred: rootless Docker, under which a deploy key would reach only the containers of its own user.
+Revisited when a host is shared by stacks whose repos different people may write to.
 
 
 ## Maintaining
 
-`plexus.platform.apps` carries § 3; it writes `.env`, never `.env.secret` or `compose.yaml`, and re-creates the containers whose `.env` changed through a handler of its own.
-The stack playbook ships in the same collection and is the one implementation of the deploy's work on a host.
-Roles are nouns, the thing a host has (`sshd`, `docker`, `apps`), never verb-object, since every role's verb is the same: make the host match the inventory.
+The platform roles of `plexus.platform` carry the preparation of § 3, and their defaults name the fragment directory and the reload rule.
+The stack playbook ships in the same collection and is the one implementation of the deploy's work on a host, the environment's files, its port and its route among it; its header states what it writes, in order, and what it expects from the platform.
+Roles are nouns, the thing a host has (`sshd`, `docker`, `firewall`), never verb-object, since every role's verb is the same: make the host match the inventory.
 Each role's variables carry the role's name as prefix (`iam_admins`, `guests_list`, `actions_runners_slots`), which is why role names are unique across the four collections.
-`plexus_*` is kept for the facts several roles share (deploy user, deploy root, apps).
+`plexus_*` is kept for the facts several roles share (deploy user, deploy root).
 A role that needs something from another role's territory asks that role: a role that opens a port hands a fragment to `plexus.host.firewall` instead of writing firewall files itself.
 A role belongs to the layer whose playbook needs it, and a role two layers need is `plexus.host`'s.
 

@@ -12,11 +12,11 @@ The columns *Depends on* and *Consumes* repeat each page's frontmatter for the r
 | Code | Page | Maturity | Binds | Depends on | Consumes |
 |---|---|---|---|---|---|
 | PLX-JS | [the JS/TS toolchain](js.md) | standard | repo | PLX-Repo | – |
-| PLX-Delivery | [from a tested commit to a running or published artifact](delivery.md) | standard | repo | PLX-Repo | PLX-App, PLX-Host, PLX-Environment |
-| PLX-Platform | [the operations platform](platform.md) | standard | host | PLX-Tenancy | PLX-Host, PLX-App |
-| PLX-Ingress | [ingress](ingress.md) | standard | host | PLX-Platform | PLX-App |
-| PLX-Secrets | [secrets delivery](secrets.md) | standard | host | PLX-Platform | PLX-App |
-| – | [backups per service](backup.md) | note | host | PLX-Platform | PLX-App |
+| PLX-Delivery | [from a tested commit to a running or published artifact](delivery.md) | standard | repo | PLX-Repo | PLX-App, PLX-Stack, PLX-Host |
+| PLX-Platform | [the operations platform](platform.md) | standard | host | PLX-Tenancy | PLX-Host, PLX-Stack |
+| PLX-Ingress | [ingress](ingress.md) | standard | host | PLX-Platform | PLX-Stack |
+| PLX-Secrets | [secrets delivery](secrets.md) | standard | host | PLX-Platform | PLX-Stack |
+| – | [backups per service](backup.md) | note | host | PLX-Platform | PLX-Stack |
 | – | [scheduled jobs and the dead-man's-switch](scheduling.md) | note | host | PLX-Platform | – |
 | – | [host lifecycle](host-lifecycle.md) | note | host | PLX-Platform | – |
 | PLX-Infrastructure | [the infrastructure layer](infrastructure.md) | candidate | host | PLX-Tenancy | – |

@@ -166,7 +166,7 @@ While any of them fails, the run's summary says so and the run fails.
 A later run that finds the branch with no pull request opens it.
 The pull is made by the `plx` the repo pins, the one of the version it rests on, so a change to the pull itself reaches a repo one pull late.
 The verb decides before it touches anything, from the compendium's releases: their numbers give each version's step, and their dates are what the interval is measured against.
-It works in a worktree of the branch the version lands on (`develop` in an app repo, `main` in an operations or package repo), so a checkout run by hand stays as it was; its header in `tooling` states the steps.
+It works in a worktree of the branch the version lands on (the repo's default branch), so a checkout run by hand stays as it was; its header in `tooling` states the steps.
 A run that takes a version names its reason in the pull request, so a reviewer knows why this one arrived.
 `plx update --recursive` runs the same verb, under the same rule, in every generated repo under a directory, for an operator with many repos checked out side by side; it reads the versions and checks the login once for all of them.
 

@@ -69,7 +69,7 @@ Their triggers are rendered from the environments the repo declares, each branch
 Where a suite fails, the job keeps the suites' `test-results/` as an artifact of the run for five days, readable by whoever can read the repository.
 
 `on_commit` runs `test` on a branch before a pull request exists, so that a failing check or test is known early and nothing is built for work in progress; where the developer's machine writes the shared cache, a push whose hook ran the same `test` costs the job a replay (§ 8).
-`on_commit` and `on_pr` start no run for a change to nothing but Markdown, and the next run that does start loses nothing, since the hashes see past it.
+`on_commit` runs on every push, so that every commit has a run for an auto-promotion to follow; `on_pr` starts no run for a change to nothing but Markdown, and the next run that does start loses nothing, since the hashes see past it.
 A newer push to the same ref cancels a running job `repo`, `publish` included, in each of them, since nobody waits for the older commit's verdict.
 
 **A package repo**, `repo-turbo` with `publishes_packages`, carries `on_pr` and `on_push`, and no `on_commit`, since its `main` admits nothing but pull requests.
@@ -139,7 +139,8 @@ What it makes is one push, which git itself refuses when it is no fast-forward, 
 An environment with `auto_promote: true` is promoted by a workflow the template renders for it, after every green run on the branch it promotes from: the run of `test` on `main` (§ 2), or the pipeline's run, through its deploy, on `env/<source>`.
 The meaning is the same for every source, and so is the push, which fails and moves nothing where the branch cannot fast-forward.
 The promotion's job ends without promoting where the head of the source is no longer the commit of the run it follows, since the run of that newer commit promotes it; `plx promote` by hand promotes the head of the source.
-A branch the job promotes therefore receives the commit whose run on its source was green, save for the window between the job's comparison and its push, in which a newer push to the source is promoted as well; and a push to `main` that starts no run, such as one that changes nothing but Markdown (§ 2), promotes nothing until the next run that does.
+A branch the job promotes therefore receives the commit whose run on its source was green, save for the window between the job's comparison and its push, in which a newer push to the source is promoted as well.
+Where the job does not promote, it says so on the run.
 The job's one condition is the followed run's outcome, not a name.
 The promoting push is made with the token of the tenant's GitHub App (§ 8), so that it starts the pipeline on `env/<name>`: a push with a workflow's own token starts no workflow; the job's checkout takes the whole history, from which `plx promote` tells a fast-forward.
 The forge runs a promotion workflow from the default branch's copy alone, so a repo whose default branch is not `main` has none (`PLX-Delivery/DefaultBranch`).

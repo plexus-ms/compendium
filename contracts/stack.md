@@ -158,16 +158,17 @@ Software the tenant does not build fits without a second mechanism: its stack li
 
 ## § 3 The environment
 
-> - `PLX-Stack/EnvFiles`: The deployer MUST provide every value an environment gives its stack as an environment variable, through two files in the environment's directory on the host: `.env` for the values under `env` and the bindings of the table below, and `.env.secret` for the values the pointers under `secrets` resolve to.
+> - `PLX-Stack/EnvFiles`: The deployer MUST provide every value an environment gives its stack as an environment variable, through two files in the environment's directory on the host: `.env` for the values under `env`, `COMPOSE_PROJECT_NAME` and, where the environment has a `hostname`, `PLEXUS_LOOPBACK_PORT`, and `.env.secret` for the values the pointers under `secrets` resolve to.
 > - `PLX-Stack/EnvFileLoad`: The stack's compose file MUST load both files via `env_file`, `.env.secret` marked optional.
 > - `PLX-Stack/NoCommittedSecrets`: The stack's source repo MUST NOT hold the value of a secret, and MUST NOT track a `.env` or a `.env.secret`.
 > - `PLX-Stack/ReservedPrefix`: The stack MUST NOT define keys of its own under the prefix `PLEXUS_`, which is reserved for the bindings the platform and the deployer provide.
-> - `PLX-Stack/EnvironmentFile`: Every environment of a stack MUST be one file in the stack's directory, named after the environment, `<environment>.yaml`, with a name that is one lowercase word without `-`, and MUST set `host`, the address of the environment's host, and no keys but `host`, `hostname`, the public name the proxy serves, `env`, a map of names to plain values, and `secrets`, a map of names to `op://` pointers.
+> - `PLX-Stack/EnvironmentFile`: Every environment of a stack MUST be one file in the stack's directory, named after the environment, `<environment>.yaml`, with a name of lowercase letters alone, and the stack's directory MUST NOT hold a file `<name>.yml`; the file MUST set `host`, the address of the environment's host, MUST set no keys but `host`, `hostname`, the public name the proxy serves, `env`, a map of names to strings, and `secrets`, a map of names to `op://` pointers, MUST NOT list a name under both `env` and `secrets`, and MUST NOT list a variable of the table below under either.
 > - `PLX-Stack/EnvironmentParity`: The environment files of a stack MUST all list the same names under `env`, and the same names under `secrets`.
-> - `PLX-Stack/EnvironmentCoverage`: Every variable the stack's compose file requires by interpolation, but for the bindings of the table below, MUST be listed under `env` or `secrets` of its environment files.
+> - `PLX-Stack/EnvironmentCoverage`: Every variable the stack's compose file interpolates, but for the variables of the table below, MUST be listed under `env` of its environment files, and a secret MUST reach a container through `env_file` alone, never by interpolation.
 
 `plx doctor` checks `PLX-Stack/EnvFileLoad` on the service that publishes the loopback port and on every service that runs the image of one of the stack's apps, and of `PLX-Stack/NoCommittedSecrets` that the repo tracks no `.env` and no `.env.secret`.
-It checks of `PLX-Stack/EnvironmentFile` that each file sets `host`, has no other key, holds an `op://` pointer under each name of `secrets`, and has a name that is one lowercase word, and it checks `PLX-Stack/EnvironmentParity` and `PLX-Stack/EnvironmentCoverage`.
+It checks `PLX-Stack/EnvironmentFile` but for whether `host` is an address, refusing a number or a boolean under `env` with the advice to quote it, and checks `PLX-Stack/EnvironmentParity`.
+It checks of `PLX-Stack/EnvironmentCoverage` that every variable interpolated in a value of the compose file is listed under `env` of every environment file; it reads no key of the compose file, and not how a secret reaches a container.
 
 The seam is "the deployer hands the stack an environment", and the environment is a file beside the stack.
 An environment's file lies in the stack's directory and is named after the environment, `stack/production.yaml` or `stacks/<stack>/staging.yaml`, and it holds the whole of the environment's configuration: the host, the public name, the values, and pointers to the secrets in the tenant's vault ([PLX-Secrets](../approaches/secrets.md)).
@@ -189,12 +190,13 @@ Values in git are deliberate: every fact of an environment but a secret's value 
 Sensitivity is the one property that forces a value out of git, and the vault holds only what git cannot, which the file points at.
 
 The environments of a stack differ by values, never by names: each lists the same names under `env` and under `secrets`, so a value one environment lacks is a failed check, not a failed deploy.
-The compose file is the only statement of what a stack needs (§ 2), and every variable it requires by interpolation is listed in its environment files, but for the bindings below, which the platform and the deployer provide.
+The compose file is the only statement of what a stack needs (§ 2), and every variable it interpolates is listed under `env` of its environment files, but for the variables below, which the platform and the deployer provide.
+Compose reads `.env` for interpolation and nothing else, so a secret reaches a container through `env_file` and is never interpolated, and the environment's directory on the host stays usable with a plain `docker compose`.
 What a service reads beyond that is recorded in its code or its image's documentation, and no file in between declares or validates the variables: whether an app checks its environment at startup is its interior.
 A process that cannot start never turns healthy, and the deploy restores the previous files as for any other bad release (§ 7).
 
 An environment is declared by its file and by nothing else on the stack's side.
-Deleting the file takes the environment out of every later deploy, and leaves it running on its host until it is removed by hand (§ 7).
+Deleting the file takes the environment out of every later deploy; what becomes of it on its host is [§ 3 PLX-Platform](../approaches/platform.md).
 
 The reserved vocabulary is small, and each name has one provider:
 
@@ -217,11 +219,12 @@ A service that takes it is re-created by every deploy, since its configuration c
 
 ## § 4 One HTTP port
 
-> - `PLX-Stack/SinglePort`: A stack whose environments have a `hostname` MUST serve plain HTTP on exactly one container port of one service.
+> - `PLX-Stack/SinglePort`: A stack whose environments have a `hostname`, and a stack with no environment file, MUST serve plain HTTP on exactly one container port of one service, and a stack whose environments have no `hostname` MUST NOT bind `PLEXUS_LOOPBACK_PORT`.
 > - `PLX-Stack/LoopbackPort`: The stack's compose file MUST publish that port as `127.0.0.1:${PLEXUS_LOOPBACK_PORT:?<message>}:<container-port>`, MUST publish any port of another service on `127.0.0.1` only, MUST NOT run a service in the host's network, and MUST NOT fix a host port of its own.
-> - `PLX-Stack/HostnamePort`: The environment files of a stack MUST all set `hostname` or all leave it out, and the stack's compose file MUST bind `PLEXUS_LOOPBACK_PORT` where they set it and MUST NOT bind it where they leave it out.
+> - `PLX-Stack/HostnamePort`: The environment files of a stack MUST all set `hostname` or all leave it out.
 
-`plx doctor` checks of `PLX-Stack/SinglePort` that at most one service binds `PLEXUS_LOOPBACK_PORT`, in exactly one port mapping, not that it speaks plain HTTP, and checks `PLX-Stack/LoopbackPort` and `PLX-Stack/HostnamePort`.
+`plx doctor` checks of `PLX-Stack/SinglePort` that a stack whose environments have a `hostname` binds `PLEXUS_LOOPBACK_PORT` in exactly one port mapping, a stack whose environments have none binds it in none, and a stack without environment files binds it in exactly one, not that the service speaks plain HTTP.
+It checks `PLX-Stack/LoopbackPort`, and of `PLX-Stack/HostnamePort` that no environment of a stack that binds `PLEXUS_LOOPBACK_PORT` leaves `hostname` out and none of a stack that binds it nowhere sets it.
 
 An environment has one hostname and one loopback port, published by whichever service the compose file binds to `PLEXUS_LOOPBACK_PORT`.
 A stack that serves nothing over HTTP, a worker or software that only talks outward, binds no port, and its environments name no hostname.
@@ -233,7 +236,7 @@ The `:?` makes compose refuse the file when the variable is unset or empty: with
 `${PLEXUS_LOOPBACK_PORT:?set by the deploy}` is the recommended spelling.
 A data service may publish a port for a tool on the host, on loopback and on a port compose picks, so that the proxy stays the only way in from outside.
 A service in the host's network (`network_mode: host`) publishes nothing and is reached on whatever address it listens on, which is why none runs there.
-An environment has its hostname to itself: a hostname belongs to the first environment that claims it on a host ([§ 1 PLX-Ingress](../approaches/ingress.md)), so a stack is served from the root of its hostname and never under a path prefix.
+An environment has its hostname to itself on its host ([§ 1 PLX-Ingress](../approaches/ingress.md)), so a stack is served from the root of its hostname and never under a path prefix.
 It takes the public URL it needs for links from its environment, as a value under `env`.
 
 
@@ -289,11 +292,8 @@ The deploy runs from a checkout of the stack's source repo, a CI job or a person
 
 The deploy pulls, migrates and brings the stack up, and Compose decides per container what to re-create: a container whose image digest and environment did not change keeps running.
 A failure before `up`, a pull or a migrate, leaves the running containers as they were.
-What is restored is `compose.yaml`, `.env` and `.env.secret` together, so the previous images run again with the values they ran with.
-The route is not rolled back: it joins the hostname to the port, and the port of an environment never changes.
 A first deploy has nothing to restore, and fails loudly when a service does not turn healthy.
-The deploy removes nothing: an environment whose file was deleted, or which is taken off a host, is removed from the host by hand, its directory, its containers and its route.
-How the deploy does each step, and what it prints, is [§ 6 PLX-Delivery](../approaches/delivery.md).
+How the deploy does each step, which files it restores and what it leaves, and what it prints, is [§ 6 PLX-Delivery](../approaches/delivery.md); that it removes nothing is [§ 3 PLX-Platform](../approaches/platform.md).
 
 Restoring re-launches the previous images against a schema `migrate` has already changed, which is sound only under the stateful profile's discipline (§ 9.2).
 

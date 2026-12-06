@@ -613,7 +613,7 @@ Each environment's route is a fragment the stack playbook writes, its hostname t
 
 ### § 7.4 Environment and secrets delivery
 
-Git holds `op://` pointers in each environment's file, and the deployer resolves them where it runs into `.env.secret` on the host; the deploy job reads the deploy key and those secrets with the one token of the tenant's CI vault, with the trade-offs that module states.
+Git holds `op://` pointers in each environment's file, and the deployer resolves them where it runs into `.env.secret` on the host; the deploy job reads the deploy key and those secrets with the credential of the tenant's CI vault, the token or a slot's Connect server, with the trade-offs that module states.
 [PLX-Secrets](../approaches/secrets.md).
 
 ### § 7.5 Scheduling

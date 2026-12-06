@@ -264,8 +264,8 @@ The templates in `tooling`, from which `plx new` generates a unit and by which `
 
 - `repo-turbo`, a tenant app repo: a Turborepo monorepo with `apps/` consuming the packages, or with `publishes_packages` a package repo.
 - `app-nextjs`, a Next.js app inside an app repo: contract-verb scripts and its Dockerfile, and no compose file: its services are in the stack that names its image.
-- `repo-operations`, a tenant's operations repo: a thin playbook mounting the platform layer's collection and, on request, one mounting the infrastructure layer's, the Terraform root `ci/` with its task `ci-hosts` for a tenant whose CI runs on runner hosts of its own, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, and the workflow that deploys the stacks of the software the tenant runs without building it, which a person creates from the template `stack`.
-- `stack`, a stack inside a repo: its compose file, its marker and a file each for the environments `production` and `staging`, generated once when `plx new` creates it and never re-synced.
+- `repo-operations`, a tenant's operations repo: a thin playbook mounting the platform layer's collection and, on request, one mounting the infrastructure layer's, the Terraform root `ci/` with its task `ci-hosts` for a tenant whose CI runs on runner hosts of its own, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, and the workflow that deploys the stacks of the software the tenant runs without building it on the branches of the environments the repo declares, which a person creates from the template `stack`.
+- `stack`, a stack inside a repo: its compose file, its marker and a file for each environment the repo declares, generated once when `plx new` creates it and never re-synced.
 - `e2e-playwright`, an app's end-to-end suite inside an app repo: a workspace package at `e2e/<app>` that starts the app's build output and runs its specs with Playwright ([§ 3 PLX-JS](../approaches/js.md)).
 - `updates`, beside either repo template: the update bot's configuration and the workflow that runs `plx update` ([PLX-Updates](../approaches/updates.md)).
 
@@ -584,7 +584,7 @@ The version is the repo's, from its tags (§ 6.11).
 ### § 6.11 Versions and releases
 
 A repo's version is a plain semver git tag, and the version of a commit is the highest one reachable from it; no file holds it, and it is not the Plexus version the repo is on (§ 1.5).
-`plx release` tags `main` with the next version and creates its release on the forge, and moves no branch; a version reaches an environment when its branch is promoted to the tagged commit or a later one.
+`plx release` tags `main` with the next version and creates its release on the forge, and moves no branch and starts no deploy; a version reaches an environment when its branch is promoted to the tagged commit or a later one, so a person releases, then promotes.
 Every app's image carries its version, and a new version gives an image the version without building its content again.
 [§ 9 PLX-Delivery](../approaches/delivery.md).
 

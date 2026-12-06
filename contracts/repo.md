@@ -105,7 +105,7 @@ The test is whether a repo in a different ecosystem could answer the line unchan
 If not, it belongs in a toolchain module.
 
 The marker's frontmatter is read by `plx` (§ 1.4 PLX).
-A change to its format that breaks an existing marker is made only in a major version (§ 1.5 PLX).
+A change to its format that breaks an existing marker is made only in a major Plexus version (§ 1.5 PLX).
 A change that breaks no existing marker is made in a minor or a patch: a key added whose default keeps the previous behaviour, or a key removed while the behaviour stays the same.
 
 Approaches on the authors' side: [PLX-JS](../approaches/js.md), [§§ 4 and 5 PLX-Delivery](../approaches/delivery.md), [PLX-Updates](../approaches/updates.md).

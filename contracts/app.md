@@ -111,10 +111,10 @@ The `seed` entry point, which the app whose image `migrate` runs provides, is [�
 
 > - `PLX-App/ImageVariables`: The pipeline MUST bake into every image of an app, as environment variables, `PLEXUS_BUILD_COMMIT_HASH` and `PLEXUS_TURBO_BUILD_HASH`, the commit and the hash of the build whose output the image was first made from, and `PLEXUS_SEMANTIC_VERSION`, the version of the commit the image is published for.
 
-An app may read the three variables, and nothing else tells it its version: no file of its repo holds the version, which is the repo's tags ([§ 9 PLX-Delivery](../approaches/delivery.md)), and the deploy hands a container no version and no commit.
+`PLX-App/ImageVariables` binds the pipeline, the side that makes the image; how it makes them is [§ 9 PLX-Delivery](../approaches/delivery.md).
+An app may read the three variables, and nothing else tells it its version: no file of its repo holds it, and the deploy hands a container no version and no commit ([§ 9 PLX-Delivery](../approaches/delivery.md)).
 What a container knows of them is what its image holds, in every environment alike.
-None of the three is an input of the app's `build`, so a new version or a new commit rebuilds nothing: an image of the same build under a new version is the old one with the version added, and keeps the build commit and the build hash it was first made with.
-`PLEXUS_BUILD_COMMIT_HASH` is therefore the commit whose content the image holds, which may be older than the commit the image is published for.
+`PLEXUS_BUILD_COMMIT_HASH` is the commit whose content the image holds, which may be older than the commit the image is published for, since a new version does not build the content again.
 
 
 ## Maintaining

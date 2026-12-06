@@ -48,7 +48,7 @@ A workflow is a mount, named after the occasion that runs the verbs, and a step 
 No `run:` line holds an expression of the forge or logic of the shell: an input reaches a tool through the step's `env:`, and beyond a plain command a line holds at most a quoted variable of that `env:`, as the argument of a third-party tool that cannot read it from the environment, or is the step that leaves the overlay, `sudo netbird down || true`, which must not fail a job that has done its work.
 
 The job `repo` runs the repo verbs in one checkout, in the order of the gates, as far as its workflow goes, with the `plx` and `plx-ci` the repo's `mise.toml` pins, on a `repo` slot (§ 8).
-The job `deploy` runs nothing of the repo's code, on a `delivery` slot: it installs `plx`, `plx-ci` and the collection `plexus.platform` at the version the template wrote into the workflow, and Ansible at a major the templates state, and runs `plx deploy` (§ 6); a run installs Ansible and the collection whether or not a stack has a file for the environment, and `plx deploy` needs them only where one has.
+The job `deploy` runs nothing of the repo's code, on a `delivery` slot: it installs `plx`, `plx-ci` and the collection `plexus.platform` at the Plexus version the template wrote into the workflow, and Ansible at a major the templates state, and runs `plx deploy` (§ 6); a run installs Ansible and the collection whether or not a stack has a file for the environment, and `plx deploy` needs them only where one has.
 It is never cancelled, since a deploy cut off between migrate and up would strand the host; it is queued, at most one running and the newest waiting, per branch.
 
 `plx-ci setup` is the one step that prepares a job, of a kind it is told: `repo`, told with `--publishes` what the repo's `publish` puts into a registry (`images`, `npm`, `github` or `nothing`), `deploy`, `changeset`, `update`, and the promotion of an environment (§ 3).
@@ -78,7 +78,7 @@ A newer push to the same ref cancels a running job `repo`, `publish` included, i
 
 **An operations repo**, `repo-operations`, carries `on_commit`, on a push to any branch but a declared `env/<name>`, its `main` among them, which takes an operator's direct pushes, and `on_pr`, each the job `repo` through `test`; `deploy`, the job `deploy` alone, on a push to a declared `env/<name>` (§ 6); and the promotion of each environment that promotes itself, as in an app repo.
 
-**Every repo** that lists `updates` beside its repo template carries `plx-update`, one job that takes a version with `plx update` ([§ 3 PLX-Updates](updates.md)).
+**Every repo** that lists `updates` beside its repo template carries `plx-update`, one job that takes a Plexus version with `plx update` ([§ 3 PLX-Updates](updates.md)).
 
 GitHub Actions *is* a control plane, but one someone else operates, with git as input; that is the allowed shape.
 A runner host of the tenant's own (§ 8) is none either: the forge holds the runs and schedules the jobs, and the host executes the job it is handed and keeps no record of it.
@@ -112,9 +112,9 @@ environments:
     promotes_from: staging
 ```
 
-`promotes_from` names `main` or another declared environment, and `auto_promote` is false where it is left out.
+`promotes_from` is required and names `main` or another declared environment, `auto_promote` is a boolean and false where it is left out, `main` is no environment's name, and a declaration whose sources form a cycle is invalid; `plx doctor` checks the declaration as configuration (§ 13.4 PLX).
 The declaration is the one place that orders the environments: `staging` and `production` above are names the repo chose, and no tool reads a meaning into a name, so a repo with one environment or with three declares them the same way.
-Every environment file of the repo's stacks names a declared environment, and every declared environment has a file in at least one stack (`PLX-Stack/DeclaredEnvironment`, `PLX-Stack/DeclaredEnvironmentFile`).
+Every environment file of the repo's stacks names a declared environment, and every declared environment has a file in at least one stack (`PLX-Stack/FileNamesDeclared`, `PLX-Stack/DeclaredHasFile`).
 Which host an environment *is*, which hostname, which values, is its file beside each stack ([§ 3 PLX-Stack](../contracts/stack.md)), one file per stack and environment, so a deploy reads only its own repo.
 A stack without a file for an environment has no deployment there, and a push to that environment's branch publishes its apps' images and deploys nothing of it.
 Two environments may share a VM or take one each, since both sit inside one tenant's trust domain and [PLX-Tenancy](../contracts/tenancy.md) partitions tenants, not environments.
@@ -124,16 +124,20 @@ The workflows are rendered from the declaration, so an edit of it is followed by
 Each declared environment has its branch, `env/<name>`, which comes into being with the first promotion to it.
 A push to it runs the pipeline that builds, makes the images and deploys the environment `<name>` (§ 2), and no other branch runs that pipeline, `main` included; a branch `env/<name>` of a name the repo does not declare runs none.
 The branch only ever fast-forwards and takes no commit of its own, so it is always a pointer into the history of the branch it promotes from, and through it into the history of `main`.
-An emergency is handled by a person with plain git and is no feature of any tool.
+Nothing in the tooling enforces that on the forge: `plx promote` and the auto-promotion only ever fast-forward and refuse otherwise, and the rest is the people who push.
+An emergency is handled by a person with plain git and is no feature of any tool; a commit so made on `env/<name>` reaches `main` before the next promotion, which cannot fast-forward until it has.
 
 **Promotion.**
 Promoting an environment moves its branch to where its declared source is.
 `plx promote <name>` fetches, then fast-forwards `env/<name>` on the forge to the head of `main` or of `env/<source>`, and creates the branch where it does not exist yet.
 It takes no other argument and has no override, and it refuses a name the repo does not declare and a move that is no fast-forward.
+It refuses as well when the branch of its source does not exist yet, and says to promote the source first; until then an auto-promotion has nothing to follow.
+Where the branch already stands at its source, it moves nothing and says so.
 What it makes is one push, which git itself refuses when it is no fast-forward, so a person without the tool promotes `staging` of the example with `git fetch origin` and `git push origin origin/main:refs/heads/env/staging`.
 An environment with `auto_promote: true` is promoted by a workflow the template renders for it, after every green run on the branch it promotes from: the run of `test` on `main` (§ 2), or the pipeline's run, through its deploy, on `env/<source>`.
 The meaning is the same for every source, and so is the push, which fails and moves nothing where the branch cannot fast-forward.
-The promoting push is made with the token of the tenant's GitHub App (§ 8), since a push with a workflow's own token starts no workflow, so that it starts the pipeline on `env/<name>`.
+A push to `main` that starts no run, such as one that changes nothing but Markdown (§ 2), promotes nothing until the next run that does.
+The promoting push is made with the token of the tenant's GitHub App (§ 8), so that it starts the pipeline on `env/<name>`: a push with a workflow's own token starts no workflow.
 
 The model: **the unit of deployment is the stack; the unit of promotion is the repo.**
 Publishing acts per app and deploying per stack, both on content: a push to `env/<name>` builds exactly the apps whose inputs, their own directory plus every workspace package they depend on, changed (§ 4), deploys every stack of the repo that has a file for `<name>`, and restarts only the services whose image or configuration changed (§ 6).
@@ -236,7 +240,7 @@ The deploy is `plx deploy` ([PLX-CLI](cli.md)), and the work on a host is the st
 It renders each stack's `compose.yaml` from the checkout, with each app's image pinned by its digest in place of `${PLEXUS_TAG}` (`PLX-Stack/ImageRef`).
 It hands a container no version and no commit: what a container knows of them is what its image carries (§ 9).
 A repo with no stack, a problem the stack loader reports, a missing `ansible-playbook` or collection where some stack has a file for the environment, and an image that does not resolve each refuse the whole run before any host is reached.
-It hands the rendered file and the environment's file to the stack playbook, once per stack, all at once, by the `ansible-playbook` on its path, with the collection installed at the repo's version, which the verb does not check and whose install brings what it depends on.
+It hands the rendered file and the environment's file to the stack playbook, once per stack, all at once, by the `ansible-playbook` on its path, with the collection installed at the Plexus version the repo is on, which the verb does not check and whose install brings what it depends on.
 The stack playbook runs where `plx deploy` runs, a CI job or a person's machine, against the one host the environment's file names, as the deploy user and with no privilege escalation but the one rule that reloads the proxy, and is never installed on a host.
 It lays out the environment's directory, `/opt/stacks/<stack>-<environment>/`, where it is new, and writes `.env`, `.env.secret` and, where the environment has a `hostname`, its port and its route ([§ 3 PLX-Platform](platform.md)).
 Then it writes the rendered file there, pulls, runs `migrate` where the file declares it, brings the stack up, and waits for every service that declares a healthcheck to report `healthy`.
@@ -248,7 +252,7 @@ Because every app's image is pinned by digest, an image that did not change yiel
 A promotion therefore restarts only the services whose image or configuration changed, and the operations repo's deploy of every stack on every push restarts only what changed.
 
 The deploy reads everything from git (the compose file and the environment's file), from the vault (the secrets) and from the host (`docker ps` is runtime truth) and stores nothing.
-"Which version is live" is the running container's image, queryable from reality, which carries its version and the commit it was built from (§ 9), and equally the digest pinned in the compose file the host serves from.
+"Which release is live" is the running container's image, queryable from reality, which carries the repo's version and the commit it was built from (§ 9), and equally the digest pinned in the compose file the host serves from.
 Rollback needs no memory across runs: the deploy keeps the previous files until it ends, and the images it pins are still in the host's cache.
 The rollback path never pulls: it has to work while the registry is down or a tag has been pruned, so it re-launches the cached images under the compose file the stack was serving from.
 
@@ -284,14 +288,14 @@ It is reached over the tenant's overlay network or a public forward, whichever t
 
 ## § 7 Failed deploys and recovery
 
-> - `PLX-Delivery/PromotionFreeze`: An environment MUST NOT be promoted while the last run on the branch it promotes from is red.
+> - `PLX-Delivery/PromotionFreeze`: A person who promotes an environment by hand MUST NOT do so while the last run on the branch it promotes from is red.
 > - `PLX-Delivery/Recovery`: Recovery from a failed deploy MUST be a re-run of the failed job or a hand-run deploy of the same artifact, never an empty commit.
 
 A failed deploy parks promotion, and recovery is named, not improvised.
 After the rollback and alert (§ 6), the environment's branch is ahead of what actually runs, until a deploy of the branch goes through.
 Closing the gap is the operator's move, using mechanisms that already exist: re-run the failed job (same SHA, same artifact) once the cause is fixed, invoke the hand-runnable deploy verb directly, or promote a fix, whose deploy deploys every stack of the repo again (§ 6).
 A red run on an environment's branch, its deploy above all, directly falsifies that the branch is ready for the environments that promote from it, hence the promotion freeze.
-An environment that promotes itself keeps the freeze by construction, since its promotion runs only after a green run (§ 3); a promotion by hand keeps it by the person who makes it.
+An environment that promotes itself is promoted only after a green run on its source (§ 3), but to the head of the source when its workflow pushes, which a later push may have moved past the commit that ran green, so the freeze holds for the commit that ran and not always for the one pushed.
 
 
 ## § 8 Where the jobs run
@@ -392,7 +396,7 @@ Whether one set of Connect credentials serves several hosts at once is untried.
 The Connect server's token reads every secret of the CI vault, so on a host that runs one a `repo` slot can read every item of that vault.
 
 The GitHub App is the tenant's one App and the tenant's own, installed on every repo that mounts a verb.
-It holds `Contents: write`, `Pull requests: write` and `Workflows: write`, for the pull request by which a repo takes a version, the changeset a bump owes and an environment's promotion; for the runners, `Self-hosted runners: write` on the organisation, or `Administration: write` on the one repository they register at.
+It holds `Contents: write`, `Pull requests: write` and `Workflows: write`, for the pull request by which a repo takes a Plexus version, the changeset a bump owes and an environment's promotion; for the runners, `Self-hosted runners: write` on the organisation, or `Administration: write` on the one repository they register at.
 `plx-ci setup` mints the token of the jobs that need one, `changeset`, `update` and an environment's promotion to push to their own repo, for that one repo and the permissions they need, but whoever holds the App's key can use its permissions on every repo it is installed on; narrowing that takes a second App.
 The jobs that only push, `update`, `changeset` and an environment's promotion, take the App's client ID and key from the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY` where the repo or its organisation holds both (`PLX-Delivery/CIVault`), and from the vault otherwise; a job that has neither fails in one line that names both.
 On GitHub Free, organisation secrets and variables reach public repositories only.
@@ -405,8 +409,8 @@ On GitHub Free, organisation secrets and variables reach public repositories onl
 - Under `byom`: the vault `<owner>-ci-host` with its items and a service account that reads it alone, the hosts in the map of the operations repo's `ci/` with the provider's token its pointer names and a durable place for its state, and, where a host runs one, a Connect server in 1Password with access to the CI vault alone.
 - Under `netbird`: a setup key whose policy allows the app hosts' SSH and the cache host's ports, and the policy that admits only CI's ephemeral peers to the cache host's trusted port.
 
-**The sweep** is the workflow `housekeeping` of an operations repo that answers `housekeeping`, which sweeps daily the throwaway instances that the pipelines of an earlier version launched.
-It is the one workflow a template renders that calls a reusable workflow of `plexus-ms`, `_housekeeping.yml` of `tooling` at the version the repo is on, and both leave with the question once no tenant has such instances.
+**The sweep** is the workflow `housekeeping` of an operations repo that answers `housekeeping`, which sweeps daily the throwaway instances that the pipelines of an earlier Plexus version launched.
+It is the one workflow a template renders that calls a reusable workflow of `plexus-ms`, `_housekeeping.yml` of `tooling` at the Plexus version the repo is on, and both leave with the question once no tenant has such instances.
 
 Two trade-offs are named rather than implied.
 A runner host persists between jobs, against "primitives should rarely remember anything": what it keeps is the tool caches and the pnpm store of its `repo` slots and the BuildKit service's layer cache, and it is replaced, never repaired.
@@ -426,29 +430,29 @@ A package a repo publishes keeps its own semver, by changesets, in its `package.
 **Releasing** is `plx release [major|minor|patch]`, `minor` where no step is given.
 It fetches, computes the next version from the version of `origin/main`, tags `origin/main` with it, pushes the tag, and creates a release on the forge that lists the subjects of the commits since the previous tag.
 It moves no branch and touches no file; the first release of a repo without tags is `0.1.0`.
-The release is an ordinary one, not immutable, unlike the releases that lock the Plexus version's tags (§ 1.6 PLX).
+The release is an ordinary one, which can be edited, and not immutable like the releases that lock the Plexus version's tags (§ 1.6 PLX); immutable releases of a repo's own versions are a deferred decision (§ 6.11 PLX).
 
 Releasing and promoting are separate acts.
-A release tags `main` and deploys nothing; the version reaches an environment when the environment's branch is promoted to the tagged commit or a later one (§ 3).
-Where the branch already stands at the tagged commit, a promotion has nothing to move, and a run of the pipeline by hand on the branch deploys the version (§ 2).
-To release and ship, a person runs `plx release`, then promotes each environment that does not promote itself, in the order the declaration gives, or runs the pipeline by hand where a branch already stands at the tag.
+A release tags the head of `main`, which an environment's branch may not have reached yet, and deploys nothing.
+The version reaches an environment when the environment's branch is promoted to the tagged commit or a later one (§ 3), and an environment promoted to that commit before the release shows the previous version until its pipeline runs again.
+Where the branch already stands at the tagged commit, a promotion has nothing to move, and the pipeline started by hand on `env/<name>` deploys the version (§ 2).
+To release and ship, a person runs `plx release`, then promotes each environment, a source before the environments that promote from it, and starts the pipeline by hand on each branch that already stands at the tag.
 
 **The version in the image.**
-Every app's image carries three values as environment variables (`PLX-App/ImageVariables`).
-`PLEXUS_BUILD_COMMIT_HASH` and `PLEXUS_TURBO_BUILD_HASH` are the commit and the hash of the build whose output the image was first made from, written then, and `PLEXUS_SEMANTIC_VERSION` is the version of the commit the image is published for.
+The pipeline bakes into every app's image the three variables `PLX-App/ImageVariables` names, the build commit and the build hash when the image is first made from a build output, and the version each time it makes the image for a version.
 None of the three is an input of the Turbo build, so none causes a rebuild: a new version or a new commit changes no build hash.
 An image is looked up by the hash of its build and its version (§ 4): where the build hash has an image under another version, the new image is made from it by adding the version, without building its content again, and it keeps the build commit and the build hash it was first made with.
 The pipeline's checkout on `env/<name>` fetches the tags and the whole history, so that the version it computes is the commit's.
 No step of the pipeline treats one environment differently from another for versions: the version is the commit's, wherever it runs.
 A deploy that first sees a new tag therefore gives every app a new image, and restarts every service that runs one (§ 6).
-The deploy delivers no version and no commit to a container: a container knows only what its image holds ([§ 10 PLX-App](../contracts/app.md)).
+The deploy delivers no version and no commit to a container (§ 6), so what an app knows of them is its image's ([§ 10 PLX-App](../contracts/app.md)).
 
 
 ## Maintaining
 
 The delivery verbs are commands of `plx` and `plx-ci` ([PLX-CLI](cli.md)), and the workflows that mount them carry no logic of their own.
 Both ship from `plexus-ms/tooling` at the Plexus version: the tools on npm, and every repo's workflows in its templates.
-A tenant repo pins both tools in its `mise.toml`, a job `deploy` installs them at the same version, and the pins move when the repo takes a version ([§ 3 PLX-Updates](updates.md)), so the verbs a workflow asks for are the ones the pinned tools have.
+A tenant repo pins both tools in its `mise.toml`, a job `deploy` installs them at the same version, and the pins move when the repo takes a Plexus version ([§ 3 PLX-Updates](updates.md)), so the verbs a workflow asks for are the ones the pinned tools have.
 Each verb's source file and each workflow states in its header what it does step by step.
 The verbs are tested in `tooling`, the stack playbook against a real Docker daemon, and `tooling`'s `e2e` creates each template as a newborn with `plx new` and runs the newborn's own verbs ([PLX-Updates](updates.md)).
 A workflow is forge-specific and disposable, while a verb is portable and permanent, which is why logic never lives in the YAML.

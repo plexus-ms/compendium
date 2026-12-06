@@ -54,7 +54,7 @@ Rotating such a value is a two-step act, the running service told first, the vau
 
 1Password grants access per vault, so the vaults are cut by who reads them, not by app.
 `<tenant>` is read by the deployer and holds the runtime secrets: by a deploy job with a read-only service account token, and by a person with the person's own session.
-It has one item per stack with one section per environment (`op://<tenant>/<stack>/production/<field>`, `staging` for a second environment, a further section for a further environment), and one item per shared service or host thing.
+It has one item per stack with one section per environment (`op://<tenant>/<stack>/<environment>/<field>`, as in `op://acme/shop/production/database-password`), and one item per shared service or host thing.
 `<tenant>-ci` is read by CI's jobs, with its service account or through a runner's Connect server, and holds CI's own credentials by service, and one item per app repo for its build-time secrets, `repo_<repo>`.
 That item has no environment dimension, because an image is built once and promoted ([§ 4 PLX-Delivery](delivery.md)); which items exist, and which job reads each, is [§ 8 PLX-Delivery](delivery.md).
 `<tenant>-ci-host` is read by the tenant's runner hosts alone, when they are set up, and reaches no job.

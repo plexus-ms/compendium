@@ -167,20 +167,7 @@ The frontmatter is the unit's configuration, a map whose values may themselves b
 Every other key is an answer, to a question of a listed template or for a value a listed template reads: `profile`, a stack's profile, `stateless` or `stateful`, is one, and `ci_strategy`, where a repo's CI jobs run ([§ 8 PLX-Delivery](../approaches/delivery.md)), another.
 A marker that lists no template is valid, and a stack's states its `profile` all the same.
 
-An answer may be structured.
-A repo with stacks declares its environments in its root marker under `environments`, a map keyed by the environment's name, each entry naming in `promotes_from` the branch it promotes from and in `auto_promote` whether it promotes itself ([§ 3 PLX-Delivery](../approaches/delivery.md)):
-
-```yaml
-environments:
-  staging:
-    promotes_from: main
-    auto_promote: true
-  production:
-    promotes_from: staging
-```
-
-`promotes_from` is required and is `main` or another declared name, `auto_promote` is a boolean and false where it is left out, `main` is no environment's name, and a declaration whose sources form a cycle is invalid.
-`plx doctor` checks the declaration as configuration (§ 13.4), and how it meets the stacks' environment files is [§ 3 PLX-Stack](../contracts/stack.md).
+An answer may be structured, as is `environments`, the declaration of a repo's environments in its root marker ([§ 3 PLX-Delivery](../approaches/delivery.md)).
 A nested marker's answers are the root marker's plus its own, and a key stands in one of the two only.
 Machine checks read only the frontmatter.
 
@@ -424,7 +411,7 @@ Everything a repo does before an artifact exists: the one way to run it, the too
 
 A marker, mise and hk as the one executable answer to "how do I run you", and the six standard verbs `dev`, `build`, `check`, `test`, `e2e` and `publish`, each answering from a fresh checkout, `publish` once `build` has passed in it, and none required to do work.
 `check`, `test`, `build`, `e2e` and `publish` are an order of gates that the mise tasks and the pipeline keep: `test` runs `check` first, and a push runs both.
-Deploying, promoting and releasing are no verbs of a repo but commands of `plx`, the same for every repo, since a mise task holds what the repo knows and `plx` cannot ([§ 2 PLX-Repo](../contracts/repo.md), [PLX-Delivery](../approaches/delivery.md)).
+Deploying, promoting and releasing are no verbs of a repo but commands of `plx`, the same for every repo ([§ 2 PLX-Repo](../contracts/repo.md), [PLX-Delivery](../approaches/delivery.md)).
 [PLX-Repo](../contracts/repo.md) is the contract every other repo- and app-level module depends on.
 
 ### § 4.2 Toolchains
@@ -577,7 +564,7 @@ It would be a workflow change, a per-platform matrix on native runners plus a ma
 
 Not covered yet.
 
-An environment that others promote from covers most of the value.
+A single shared environment per stack that changes pass through before the others covers most of the value.
 Deferred: environments per pull request, revisited when a product has real customers.
 
 ### § 6.9 Zero-downtime deploys
@@ -600,6 +587,8 @@ A repo's version is a plain semver git tag, and the version of a commit is the h
 `plx release` tags `main` with the next version and creates its release on the forge, and moves no branch; a version reaches an environment when its branch is promoted to the tagged commit or a later one.
 Every app's image carries its version, and a new version gives an image the version without building its content again.
 [§ 9 PLX-Delivery](../approaches/delivery.md).
+
+Deferred: immutable releases of a repo's own versions, which are ordinary releases on the forge; no trigger is decided.
 
 
 ## § 7 Platform

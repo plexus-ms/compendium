@@ -161,17 +161,17 @@ Software the tenant does not build fits without a second mechanism: its stack li
 > - `PLX-Stack/EnvFiles`: The deployer MUST provide every value an environment gives its stack as an environment variable, through two files in the environment's directory on the host: `.env` for the values under `env`, `COMPOSE_PROJECT_NAME` and, where the environment has a `hostname`, `PLEXUS_LOOPBACK_PORT`, and `.env.secret` for the values the pointers under `secrets` resolve to.
 > - `PLX-Stack/EnvFileLoad`: The stack's compose file MUST load both files via `env_file`, `.env.secret` marked optional.
 > - `PLX-Stack/NoCommittedSecrets`: The stack's source repo MUST NOT hold the value of a secret, and MUST NOT track a `.env` or a `.env.secret`.
-> - `PLX-Stack/ReservedPrefix`: The stack MUST NOT define keys of its own under the prefix `PLEXUS_`, which is reserved for the bindings the platform and the deployer provide.
-> - `PLX-Stack/EnvironmentFile`: Every environment of a stack MUST be one file in the stack's directory, named after the environment, `<environment>.yaml`, with a name of lowercase letters alone, and the stack's directory MUST NOT hold a file `<name>.yml`; the file MUST set `host`, the SSH destination of the environment's host, an address with an optional `user@` before it and an optional `:port` after it, MUST set no keys but `host`, `hostname`, the public name the proxy serves, `env`, a map of names to strings, and `secrets`, a map of names to `op://` pointers, MUST NOT list a name under both `env` and `secrets`, and MUST NOT list a variable of the table below under either.
+> - `PLX-Stack/ReservedPrefix`: The stack MUST NOT define keys of its own under the prefix `PLEXUS_`, which is reserved for the bindings the platform, the deployer and the pipeline provide.
+> - `PLX-Stack/EnvironmentFile`: Every environment of a stack MUST be one file in the stack's directory, named after the environment, `<environment>.yaml`, with a name of lowercase letters alone, and the stack's directory MUST NOT hold a file `<name>.yml`; the file MUST set `host`, the SSH destination of the environment's host, an address with an optional `user@` before it and an optional `:port` after it, MUST set no keys but `host`, `hostname`, the public name the proxy serves, `env`, a map of names to strings, and `secrets`, a map of names to `op://` pointers, MUST NOT list a name under both `env` and `secrets`, and MUST NOT list `COMPOSE_PROJECT_NAME` or a name under the prefix `PLEXUS_` under either.
 > - `PLX-Stack/EnvironmentParity`: The environment files of a stack MUST all list the same names under `env`, and the same names under `secrets`.
 > - `PLX-Stack/EnvironmentCoverage`: Every variable the stack's compose file interpolates, but for the variables of the table below, MUST be listed under `env` of its environment files, and a secret MUST reach a container through `env_file` alone, never by interpolation.
-> - `PLX-Stack/DeclaredEnvironment`: Every environment file of a stack MUST name an environment its repo declares under `environments` in its root marker.
-> - `PLX-Stack/DeclaredEnvironmentFile`: Every environment a repo declares under `environments` in its root marker MUST have a file in at least one of the repo's stacks.
+> - `PLX-Stack/FileNamesDeclared`: Every environment file of a stack MUST name an environment its repo declares under `environments` in its root marker.
+> - `PLX-Stack/DeclaredHasFile`: Every environment a repo declares under `environments` in its root marker MUST have a file in at least one of the repo's stacks.
 
 `plx doctor` checks `PLX-Stack/EnvFileLoad` on the service that publishes the loopback port and on every service that runs the image of one of the stack's apps, and of `PLX-Stack/NoCommittedSecrets` that the repo tracks no `.env` and no `.env.secret`.
 It checks `PLX-Stack/EnvironmentFile`, of `host` its form and not that the host answers, refusing a number or a boolean under `env` with the advice to quote it, and checks `PLX-Stack/EnvironmentParity`.
 It checks of `PLX-Stack/EnvironmentCoverage` that every variable interpolated in a value of the compose file is listed under `env` of every environment file; it reads no key of the compose file, and not how a secret reaches a container.
-It checks `PLX-Stack/DeclaredEnvironment` and `PLX-Stack/DeclaredEnvironmentFile`, the files and the declaration, not the branches.
+It checks `PLX-Stack/FileNamesDeclared` and `PLX-Stack/DeclaredHasFile`, the files and the declaration, not the branches.
 
 The seam is "the deployer hands the stack an environment", and the environment is a file beside the stack.
 An environment's file lies in the stack's directory and is named after the environment, `stack/production.yaml` or `stacks/<stack>/staging.yaml`, and it holds the whole of the environment's configuration: the host, the public name, the values, and pointers to the secrets in the tenant's vault ([PLX-Secrets](../approaches/secrets.md)).
@@ -215,7 +215,7 @@ The reserved vocabulary is small, and each name has one provider:
 The one asymmetry is ownership: the port has a file with an owner on the host, the tag does not; it is the commit being deployed, known only at deploy time.
 Pinning the digest in place of the tag makes the file on the host the complete run shape: a human and the deploy both run a bare `docker compose up -d`, and compose finds everything it needs in the directory.
 
-The deploy hands a container no version and no commit: an app's version, the commit its image was built from and the hash of its build are three variables its image carries, under the same reserved prefix ([§ 10 PLX-App](app.md)).
+The deploy hands a container no version and no commit: an app's version, the commit its image was built from and the hash of its build are three variables its image carries, which the pipeline provides under the same reserved prefix ([§ 10 PLX-App](app.md)), and which an environment file could otherwise override.
 
 
 ## § 4 One HTTP port

@@ -39,7 +39,7 @@ The page states the case for the tool and the rules that keep it a bag of verbs 
 - `promote <name>`, which fast-forwards the branch `env/<name>` of a declared environment to where its declared source is ([§ 3 PLX-Delivery](delivery.md));
 - `release [major|minor|patch]`, which tags `main` with the repo's next version and creates its release on the forge ([§ 9 PLX-Delivery](delivery.md)).
 
-A command of `plx` holds what is identical in every repo, and a repo's mise task what the repo knows and `plx` cannot; no task merely renames a command, so a repo runs `deploy`, `promote` and `release` as commands of `plx` ([§ 2 PLX-Repo](../contracts/repo.md)).
+Which commands are `plx`'s and which tasks are a repo's is [§ 2 PLX-Repo](../contracts/repo.md).
 
 `new` tells a repo from an app by where the directory lies: inside a repo whose root holds a marker, it creates an app with the root marker's answers, and anywhere else a repo.
 A repo is created from its repo template with `updates` beside it, as in `plx new <dir> repo-turbo updates` or `plx new <dir> repo-operations updates` ([PLX-Updates](updates.md)).

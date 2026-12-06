@@ -513,8 +513,8 @@ One module covers the span, [PLX-Delivery](../approaches/delivery.md); the subse
 [§ 3 PLX-Delivery](../approaches/delivery.md).
 
 Deferred: whether an app repo's branch names must match the names of its environment files ([§ 3 PLX-Stack](../contracts/stack.md)), so that a branch and its environment have one name.
-The deploy verb maps `main` to `production` and `develop` to `staging`, in one place.
-Revisited when a repo needs an environment other than these two.
+Until then the deploy verb maps `main` to `production` and `develop` to `staging`, in one place.
+Revisited when a second tenant runs environment files.
 
 ### § 6.2 Deployment and promotion
 
@@ -534,7 +534,7 @@ Where the jobs run, the forge's runners or slots on runner hosts of the tenant's
 
 ### § 6.4 Deploy semantics
 
-`plx deploy` renders each stack's compose file with every app's image pinned by digest and hands it with the environment's file to the stack playbook, which writes the environment's files, its port and its route and the compose file into the environment's directory on the host, pulls, migrates, brings the stack up, waits for every healthcheck, restores the previous compose file, `.env` and `.env.secret` together on failure, and stores nothing.
+`plx deploy` renders each stack's compose file with every app's image pinned by digest and hands it with the environment's file to the stack playbook, which writes the environment's files, its port and its route and the compose file into the environment's directory on the host, pulls, migrates, brings the stack up, waits for every healthcheck, restores the previous files on failure, and stores nothing.
 A deploy reads only its own repo.
 Nothing starts an image before its staging deploy, so the deploy's healthcheck and rollback are the image's first check.
 [§ 6 PLX-Delivery](../approaches/delivery.md), prose, since the tooling does it, with the fence around the verb; what the deployer owes a stack is [§§ 6 and 7 PLX-Stack](../contracts/stack.md).

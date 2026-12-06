@@ -23,7 +23,7 @@ Secrets are resolved by the deployer.
 `.env.secret` on the host is owned by the deploy user, mode 0600, never world-readable, and no secret appears in a run's output.
 There are two flows:
 
-- **Platform secrets** (deploy SSH key, registry credentials): the operations repo's committed `secrets.env` is a dotenv file of `op://` pointers; it holds no values, so it is safe in git.
+- **Platform secrets** (registry credentials): the operations repo's committed `secrets.env` is a dotenv file of `op://` pointers; it holds no values, so it is safe in git.
   The playbook wrapper (`ansible-playbookw`) runs `op run -- ansible-playbook <playbook>`, which resolves the pointers into env vars the playbook reads.
 - **Runtime secrets:** each entry under `secrets` of an environment's file is the same kind of `op://` pointer ([§ 3 PLX-Stack](../contracts/stack.md)).
   The stack playbook resolves it where it runs, a CI job or a person's machine, and writes the value to `.env.secret` in the environment's directory on the host; the stack's compose file loads it via `env_file`.
@@ -77,7 +77,7 @@ Two trade-offs are accepted in writing.
 The read-only service account token a repo's deploy holds reads all of `<tenant>`: the secrets of every stack and every environment of the tenant, not only those of the repo's own stacks.
 
 **Whoever can push a branch to a repo can read its deploy key and its vault token.**
-A workflow that runs on a pushed branch can be handed the repository's secrets, so whoever may push to a repo may read every runtime secret of the tenant and act as root on every host the repo deploys to ([§ 3 PLX-Platform](platform.md)).
+A workflow that runs on a pushed branch can be handed the repository's secrets, so whoever may push to a repo may read every runtime secret of the tenant and hold its deploy key ([§ 3 PLX-Platform](platform.md) says what that key can do).
 
 Deferred: a vault per product, read by the deploys of that product's repos alone, and GitHub environments restricted to one branch each, which would hand a deploy's credentials only to a run on that branch.
 Revisited when a host is shared by stacks whose repos different people may write to, or when the methodology has settled.

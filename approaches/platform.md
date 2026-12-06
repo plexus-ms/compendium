@@ -88,7 +88,7 @@ Runtime truth is the host, never a file: what runs is what `docker ps` says, and
 
 The platform playbook prepares a host for stacks and knows none (`PLX-Stack/PreparedHost`).
 It makes the deploy user and the directory `/opt/stacks`, owned by that user; a directory of route fragments that the proxy's root configuration imports and the deploy user may write ([PLX-Ingress](ingress.md)); and one sudo rule that lets the deploy user reload the proxy and nothing else.
-It reads no stack, no environment and no record of either, and it changes and removes nothing under `/opt/stacks`: a host it prepared stays empty until the first deploy.
+It reads no stack, no environment and no record of either, and it writes nothing under `/opt/stacks`.
 
 The stack playbook lays an environment out the first time it deploys it, and every later deploy writes the same files again.
 It creates the environment's directory, `/opt/stacks/<stack>-<environment>/`, `/opt/stacks/shop-production` and `/opt/stacks/shop-staging` for the stack `shop`, and the compose project is named the same (`PLX-Stack/HostDirectory`).
@@ -99,11 +99,10 @@ Because the stack's compose file lists `.env` under `env_file`, the project name
 The loopback port is state of the host, not of the repo.
 The stack playbook allocates it when it first lays out an environment that has a `hostname`: the lowest port of a fixed range that no other directory under `/opt/stacks` holds in its `.env`.
 It keeps the port in the environment's `.env`, and an environment that has a port keeps it for good.
-A hostname belongs to the first environment that claims it on a host, and the stack playbook refuses an environment whose hostname another directory's route already serves.
-The port, the claim and the route are written under one lock file under `/opt/stacks`, so that two first deploys started at once end with different ports; a run that finds the lock held waits for it.
+The port, the hostname's claim ([§ 1 PLX-Ingress](ingress.md)) and the route are written under one lock file under `/opt/stacks`, so that two first deploys started at once end with different ports; a run that finds the lock held waits for it.
 Nothing on the host keeps state about stacks outside the directories under `/opt/stacks` and the route fragments: no registry and no state file, the directories are the memory.
 
-An environment whose file was deleted keeps running on its host.
+An environment whose file was deleted, or whose stack left its repo, keeps running on its host.
 Removing it, its directory, its containers and its route, is a manual act: no tool does it, and no deploy removes anything.
 
 Stack names are unique per tenant and environment because the environment's directory and its compose project key on `<stack>-<environment>`.
@@ -112,7 +111,7 @@ Two repos with a stack of the same name, deploying the same environment to one h
 **A deploy key is root on its host.**
 Whoever hands a compose file to a rootful Docker daemon is root on that host, since a compose file can mount the host's filesystem and run a privileged container.
 The key that reaches a host as the deploy user is therefore root there, whatever the deploy user's own rights, and so is whoever holds it ([§ 4 PLX-Secrets](secrets.md) for who that is).
-The trade-off is accepted in writing: the deploy user reaches Docker through the `docker` group, and that a deploy writes only what the stack playbook writes is a property of the playbook, not a limit the host enforces.
+The trade-off is accepted in writing.
 
 Deferred: rootless Docker, under which a deploy key would reach only the containers of its own user.
 Revisited when a host is shared by stacks whose repos different people may write to.
@@ -122,7 +121,7 @@ Revisited when a host is shared by stacks whose repos different people may write
 
 The platform roles of `plexus.platform` carry the preparation of § 3, and their defaults name the fragment directory and the reload rule.
 The stack playbook ships in the same collection and is the one implementation of the deploy's work on a host, the environment's files, its port and its route among it; its header states what it writes, in order, and what it expects from the platform.
-Roles are nouns, the thing a host has (`sshd`, `docker`, `apps`), never verb-object, since every role's verb is the same: make the host match the inventory.
+Roles are nouns, the thing a host has (`sshd`, `docker`, `firewall`), never verb-object, since every role's verb is the same: make the host match the inventory.
 Each role's variables carry the role's name as prefix (`iam_admins`, `guests_list`, `actions_runners_slots`), which is why role names are unique across the four collections.
 `plexus_*` is kept for the facts several roles share (deploy user, deploy root).
 A role that needs something from another role's territory asks that role: a role that opens a port hands a fragment to `plexus.host.firewall` instead of writing firewall files itself.

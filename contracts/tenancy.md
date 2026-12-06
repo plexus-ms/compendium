@@ -45,7 +45,7 @@ The repo is not named `platform`, since `platform` names the layer alone, and th
 ## § 3 Forge layout
 
 > - `PLX-Tenancy/SeparateOrgs`: Each tenant's repos SHOULD sit in a forge org of the tenant's own.
-> - `PLX-Tenancy/OperationsRepo`: A tenant MUST hold its ops side (inventory, host definitions, playbooks, deployment configs) in exactly one repo, the operations repo.
+> - `PLX-Tenancy/OperationsRepo`: A tenant MUST hold its ops side (inventory, host definitions, playbooks) in exactly one repo, the operations repo.
 > - `PLX-Tenancy/NoAppSourceInOperations`: The operations repo MUST NOT hold the source of an app the tenant builds itself.
 > - `PLX-Tenancy/RepoNames`: The operations repo SHOULD be named `operations` and the default web monorepo `web`.
 
@@ -66,7 +66,7 @@ Co-locating it in one arbitrary app repo would be an asymmetry every second read
 Within an app repo, the monorepo's benefits remain direct: apps and the packages they share version together, cross-cutting changes land as one atomic commit, and it is safe because a repo is one access boundary.
 With several stacks in one repo, deploys are per stack and promotion is repo-wide; a product that persistently needs its own release cadence is the one reason to give it its own repo within the tenant's org.
 Adding a stack to the tenant touches its source repo alone: the stack, its compose file and an environment file per environment land there together, each file naming the host it deploys to ([§ 3 PLX-Stack](stack.md)).
-The host was prepared once for any stack by the operations repo's playbook ([PLX-Platform](../approaches/platform.md)), so binding a stack to a host is a line of the environment's file, reviewed with the stack's code.
+The operations repo's playbook prepares a host for any stack ([PLX-Platform](../approaches/platform.md)), so binding a stack to a host is a line of the environment's file, reviewed with the stack's code.
 
 
 ## § 4 Arrangements between tenants

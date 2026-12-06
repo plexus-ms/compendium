@@ -86,7 +86,7 @@ Not self-hosting avoids *operating* tier-0, not *depending* on it, and leaving G
 ## § 3 Environment branches and promotion
 
 > - `PLX-Delivery/EnvironmentBranches`: An app repo MUST use environment branches: `main`→`production`, `develop`→`staging`.
-> - `PLX-Delivery/OperationsTrunk`: The operations repo SHOULD have a single `main`, its environments being inventory groups, never branches.
+> - `PLX-Delivery/OperationsTrunk`: The operations repo SHOULD have a single `main`, and no environment branches.
 > - `PLX-Delivery/NoAppChangesets`: An app repo MUST NOT use changesets.
 > - `PLX-Delivery/HotfixBackMerge`: A hotfix, branched from `main` and merged to `main`, MUST be back-merged `main → develop` immediately.
 > - `PLX-Delivery/FastForwardPromotion`: Promotion MUST be a fast-forward of `main` to `develop`, so that `main` carries no merge commits of its own.
@@ -106,7 +106,7 @@ Release tooling built for registries (changesets) has nothing to version in an a
 Which host an environment *is*, is its file, not convention: `main`→`production` and `develop`→`staging` name environments, and the deploy verb is the one place that maps a branch to its environment.
 The binding, which host, which hostname, which values, lives in the environment's file beside the stack ([§ 3 PLX-Stack](../contracts/stack.md)), one file per stack and environment, so a deploy reads only its own repo.
 A stack without a file for an environment has no deployment there, and a push to that environment's branch publishes its apps' images and deploys nothing of it.
-The operations repo itself needs no environment branches because it has no release cycle of its own to promote: staging and prod are two inventory groups in one file, and a playbook run targets one of them.
+The operations repo itself needs no environment branches because it has no release cycle of its own to promote: its hosts are inventory groups in one file, which a playbook run targets, and its stacks' environments are files beside them.
 
 The model: **the unit of deployment is the stack; the unit of promotion is the repo.**
 Publishing acts per app and deploying per stack, both on content: a merge to an environment branch builds exactly the apps whose inputs, their own directory plus every workspace package they depend on, changed (§ 4), deploys every stack of the repo into that environment, and restarts only the services whose image or configuration changed (§ 6).
@@ -217,7 +217,7 @@ A promotion therefore restarts only the services whose image or configuration ch
 
 The deploy reads everything from git (the compose file and the environment's file), from the vault (the secrets) and from the host (`docker ps` is runtime truth) and stores nothing.
 "Which version is live" is the running container's image, queryable from reality, and equally the digest pinned in the compose file the host serves from.
-Rollback needs no memory across runs: the deploy keeps the previous `compose.yaml`, `.env` and `.env.secret` until it ends, and the images it pins are still in the host's cache.
+Rollback needs no memory across runs: the deploy keeps the previous files until it ends, and the images it pins are still in the host's cache.
 The rollback path never pulls: it has to work while the registry is down or a tag has been pruned, so it re-launches the cached images under the compose file the stack was serving from.
 
 The wait is deadline-based, not one-shot: the deploy waits until every service that declares a healthcheck reports `healthy` to Docker or a deadline expires, so a transient blip inside the window is absorbed.
@@ -231,7 +231,7 @@ That is sound only because the stateful profile makes it sound: every migration 
 For the rare deploy that deliberately breaks that discipline, reverting is a restore from backup, not a re-up.
 
 A *first* deploy has no previous compose file: if a service does not turn healthy, the deploy fails loudly, and bringing a new stack up is the operator's supervised act.
-The deploy removes nothing: an environment whose file was deleted, or a stack taken out of a repo, is removed from the host by hand.
+The deploy removes nothing ([§ 3 PLX-Platform](platform.md)).
 `compose up -d` re-creates containers in place, so every deploy that changes a service costs it a few seconds of downtime, the accepted trade at this scale; zero-downtime choreography is a deferred decision with a trigger (§ 6.9 PLX).
 
 The deploy has a fence, and crossing it takes a deliberate, documented decision: no persistent state, no daemon, no UI, no reconciliation loop, no provisioning of platform resources at deploy time.
@@ -239,7 +239,7 @@ Anything outside it is an existing tool's job or an architecture change; whateve
 
 A deploy reads only its own repo: the stacks, their compose files and their environment files in the checkout of the commit, and nothing of the operations repo or of any other.
 An app repo's job `deploy` runs `plx deploy` in that checkout: it takes the environment from the forge's event and branch, and deploys every stack of the repo that has a file for that environment.
-The operations repo's job `deploy` runs `plx deploy --environment production` in its own checkout, on a push to `main` that touches a stack or started by hand, where it can be run dry: it deploys every stack of the repo, each of software the tenant does not build and so with the images its committed compose file pins, that has a file for production.
+The operations repo's job `deploy` runs `plx deploy --environment production` in its own checkout, on a push to `main` that touches a stack or started by hand, where it can be run dry: it deploys every stack of the repo, each of software the tenant does not build and so with the images its committed compose file pins, that has the environment file `production.yaml`.
 Either deploys the stacks all at once; each stack's narration is printed as one block, and the run ends with one line per stack.
 A stack that ran ends with the stack playbook's own result, `✓` for a deploy that went through and `✗` for one that was rolled back or failed; the verb adds its own lines for a stack without a file for the environment, an interrupted run and a run that ended before the playbook's last line, and the header of `deploy.ts` in `tooling` holds the words.
 The exit code decides: one stack's failure stops no other's deploy and fails the run, a stack without a file for the environment is a skipped line and no error where another stack has one, and a run in which no stack has a file for the environment fails, since a silent omission would report a deploy that never ran.

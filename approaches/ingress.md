@@ -16,17 +16,16 @@ This module is how the hostname an environment's file names reaches the proxy, a
 
 ## § 1 What the proxy reads
 
-> - `PLX-Ingress/OneEnvironmentPerHostname`: A tenant MUST give each hostname to at most one environment.
+> - `PLX-Ingress/OneEnvironmentPerHostname`: A hostname MUST belong to the first environment that claims it on a host, and the deployer MUST refuse a second claim.
 
 A route is a fragment of the proxy's configuration, one per environment that has a `hostname`, written by the stack playbook when it deploys the environment ([§ 3 PLX-Platform](platform.md)).
 It joins the environment's hostname to its loopback port on the same host, and the stack playbook writes it into the host's directory of route fragments (`PLX-Stack/PreparedHost`) and reloads the proxy through the deploy user's one sudo rule, only when the fragment changed.
 The hostname is stated once, in the environment's file ([§ 3 PLX-Stack](../contracts/stack.md)), and the port once, in the environment's `.env` on the host; the fragment is where the two meet, and the same `.env` is what compose interpolates.
 Each fragment has one writer, the deploy of its environment, so no deploy touches the route of another.
 
-A hostname belongs to the first environment that claims it on a host: the stack playbook refuses an environment whose hostname the route of another directory already serves, and the claim, the port and the route are written under one lock ([§ 3 PLX-Platform](platform.md)).
-Across hosts nothing checks it, since the hostname's DNS record points at one host only, which is why the requirement binds the tenant.
+The stack playbook refuses an environment whose hostname the route of another directory already serves, and it claims the hostname under the lock it takes for the port ([§ 3 PLX-Platform](platform.md)).
 An environment has its hostname to itself, so no path prefix routes two stacks under one name, and a stack is served from the root of its hostname.
-The route is not rolled back when a deploy fails ([§ 6 PLX-Delivery](delivery.md)), and it stays when its environment's file is deleted, until the environment is removed from the host by hand.
+What becomes of the route when a deploy fails is [§ 6 PLX-Delivery](delivery.md), and when its environment's file is deleted [§ 3 PLX-Platform](platform.md).
 
 
 ## § 2 The proxy

@@ -206,7 +206,7 @@ The reserved vocabulary is small, and each name has one provider:
 | `PLEXUS_COMMIT_SHA` | deploy verb, the commit it deploys | deploy | pinned into the compose file, where it uses the placeholder |
 
 The one asymmetry is ownership: the port has a file with an owner on the host, the tag does not; it is the release itself, known only at deploy time.
-Pinning the digest in place of the tag makes the file on the host the complete run shape: a human, the rotation handler, and the deploy all run a bare `docker compose up -d`, and compose finds everything it needs in the directory.
+Pinning the digest in place of the tag makes the file on the host the complete run shape: a human and the deploy both run a bare `docker compose up -d`, and compose finds everything it needs in the directory.
 
 The last is optional on both sides: it says which commit a deployment was started from, in full.
 A service that wants it passes it on in the stack's compose file, `PLEXUS_COMMIT_SHA: ${PLEXUS_COMMIT_SHA:-}`, and finds it empty where nothing hands it over, as in development.

@@ -129,15 +129,19 @@ An emergency is handled by a person with plain git and is no feature of any tool
 
 **Promotion.**
 Promoting an environment moves its branch to where its declared source is.
-`plx promote <name>` fetches, then fast-forwards `env/<name>` on the forge to the head of `main` or of `env/<source>`, and creates the branch where it does not exist yet.
-It takes no other argument and has no override, and it refuses a name the repo does not declare and a move that is no fast-forward.
+`plx promote <name>` fetches, then fast-forwards `env/<name>` on the forge to the head of `main` or of `env/<source>` as the remote has it, and creates the branch where it does not exist yet.
+It takes no other argument and has no override, and it refuses a name the repo does not declare, a move that is no fast-forward, and a shallow clone whose history cannot tell.
+Its push, like `plx release`'s, runs no git hook of the repo: a hook gates what a person pushes, and a promotion pushes a commit the remote already has.
 It refuses as well when the branch of its source does not exist yet, and says to promote the source first; until then an auto-promotion has nothing to follow.
 Where the branch already stands at its source, it moves nothing and says so.
 What it makes is one push, which git itself refuses when it is no fast-forward, so a person without the tool promotes `staging` of the example with `git fetch origin` and `git push origin origin/main:refs/heads/env/staging`.
 An environment with `auto_promote: true` is promoted by a workflow the template renders for it, after every green run on the branch it promotes from: the run of `test` on `main` (§ 2), or the pipeline's run, through its deploy, on `env/<source>`.
 The meaning is the same for every source, and so is the push, which fails and moves nothing where the branch cannot fast-forward.
-A push to `main` that starts no run, such as one that changes nothing but Markdown (§ 2), promotes nothing until the next run that does.
-The promoting push is made with the token of the tenant's GitHub App (§ 8), so that it starts the pipeline on `env/<name>`: a push with a workflow's own token starts no workflow.
+The promotion's job ends without promoting where the head of the source is no longer the commit of the run it follows, since the run of that newer commit promotes it; `plx promote` by hand promotes the head of the source.
+A branch therefore receives only a commit whose run on its source was green, and a push to `main` that starts no run, such as one that changes nothing but Markdown (§ 2), promotes nothing until the next run that does.
+The job's one condition is the followed run's outcome, not a name.
+The promoting push is made with the token of the tenant's GitHub App (§ 8) from a checkout of the whole history, so that it starts the pipeline on `env/<name>`: a push with a workflow's own token starts no workflow.
+The forge runs a promotion workflow from the default branch's copy alone, so a repo whose default branch is not `main` has none (`PLX-Delivery/DefaultBranch`).
 
 The model: **the unit of deployment is the stack; the unit of promotion is the repo.**
 Publishing acts per app and deploying per stack, both on content: a push to `env/<name>` builds exactly the apps whose inputs, their own directory plus every workspace package they depend on, changed (§ 4), deploys every stack of the repo that has a file for `<name>`, and restarts only the services whose image or configuration changed (§ 6).
@@ -301,7 +305,7 @@ A failed deploy parks promotion, and recovery is named, not improvised.
 After the rollback and alert (§ 6), the environment's branch is ahead of what actually runs, until a deploy of the branch goes through.
 Closing the gap is the operator's move, using mechanisms that already exist: re-run the failed job (same SHA, same artifact) once the cause is fixed, invoke the hand-runnable deploy verb directly, or promote a fix, whose deploy deploys every stack of the repo again (§ 6).
 A red run on an environment's branch, its deploy above all, directly falsifies that the branch is ready for the environments that promote from it, hence the promotion freeze.
-An environment that promotes itself is promoted only after a green run on its source (§ 3), but to the head of the source when its workflow pushes, which a later push may have moved past the commit that ran green, so the freeze holds for the commit that ran and not always for the one pushed.
+An environment that promotes itself is promoted only after a green run on its source, and only to the commit that ran (§ 3), so the freeze is kept for it without a person's act.
 
 
 ## § 8 Where the jobs run

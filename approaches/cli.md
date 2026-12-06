@@ -35,7 +35,7 @@ The page states the case for the tool and the rules that keep it a bag of verbs 
 - `requirements`, the standard's requirements check (§ 1.8 PLX);
 - `changeset`, the changeset a dependency bump owes ([§ 5 PLX-Delivery](delivery.md));
 - `umbrella up` and `umbrella down`, one pnpm workspace over several clones for developing a package in the app of another repo ([§ 5 PLX-Delivery](delivery.md));
-- `deploy`, the ops verb ([§ 6 PLX-Delivery](delivery.md)), which deploys every stack of a checkout that has a file for an environment, to the host that file names, through the stack playbook, the environment following from the branch `env/<name>` in a job or from `--environment`, which must be one the repo declares; it reads no repo but the checkout;
+- `deploy`, the ops verb ([§ 6 PLX-Delivery](delivery.md)), which deploys every stack of a checkout that has a file for an environment, to the host that file names, through the stack playbook, the environment following from the branch `env/<name>` in a job or from `--environment`; it reads no repo but the checkout;
 - `promote <name>`, which fast-forwards the branch `env/<name>` of a declared environment to where its declared source is, and creates it where it is not there yet ([§ 3 PLX-Delivery](delivery.md));
 - `release [major|minor|patch]`, which tags `main` with the repo's next version and creates its release on the forge, and deploys nothing ([§ 9 PLX-Delivery](delivery.md)).
 

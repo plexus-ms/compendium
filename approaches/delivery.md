@@ -69,7 +69,7 @@ Their triggers are rendered from the environments the repo declares, each branch
 Where a suite fails, the job keeps the suites' `test-results/` as an artifact of the run for five days, readable by whoever can read the repository.
 
 `on_commit` runs `test` on a branch before a pull request exists, so that a failing check or test is known early and nothing is built for work in progress; where the developer's machine writes the shared cache, a push whose hook ran the same `test` costs the job a replay (§ 8).
-`on_commit` runs on a push to any branch but an environment's, whatever files it changes, so that every such push has a run of its head commit, which is what an auto-promotion follows; `on_pr` starts no run for a change to nothing but Markdown, and the next run that does start loses nothing, since the hashes see past it.
+`on_commit` runs on a push to any branch but an environment's, whatever files it changes, so that every such push has a run of its head commit, which is what an auto-promotion from that branch follows; `on_pr` starts no run for a change to nothing but Markdown, and the next run that does start loses nothing, since the hashes see past it.
 A newer push to the same ref cancels a running job `repo`, `publish` included, in each of them, since nobody waits for the older commit's verdict.
 
 **A package repo**, `repo-turbo` with `publishes_packages`, carries `on_pr` and `on_push`, and no `on_commit`, since its `main` admits nothing but pull requests.

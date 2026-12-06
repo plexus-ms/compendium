@@ -204,11 +204,12 @@ The deploy is `plx deploy` ([PLX-CLI](cli.md)), and the work on a host is the st
 `plx deploy` finds the stacks of the checkout that have a file for the environment it deploys, and resolves the image of each app for the commit, the one `PLX-App/ImageName` names, to its digest.
 It renders each stack's `compose.yaml` from the checkout, with each app's image pinned by its digest in place of `${PLEXUS_TAG}` (`PLX-Stack/ImageRef`), and the commit in place of `${PLEXUS_COMMIT_SHA}` where the file uses the placeholder ([§ 3 PLX-Stack](../contracts/stack.md)), so that a deployment is known by the commit it was deployed from.
 A repo with no stack, a problem the stack loader reports, a missing `ansible-playbook` or collection where some stack has a file for the environment, and an image that does not resolve each refuse the whole run before any host is reached.
-It hands the rendered file and the environment's file to the stack playbook, once per stack, all at once, by the `ansible-playbook` on its path, with the collection installed at the repo's version, which the verb does not check and whose install brings what it depends on.
+It hands the rendered file and the environment's file to the stack playbook, once per stack, all at once, with no inventory, by the `ansible-playbook` on its path, with the collection installed at the repo's version, which the verb does not check and whose install brings what it depends on.
 The stack playbook runs where `plx deploy` runs, a CI job or a person's machine, against the one host the environment's file names, as the deploy user and with no privilege escalation but the one rule that reloads the proxy, and is never installed on a host.
 It lays out the environment's directory, `/opt/stacks/<stack>-<environment>/`, where it is new, and writes `.env`, `.env.secret` and, where the environment has a `hostname`, its port and its route ([§ 3 PLX-Platform](platform.md)).
-Then it writes the rendered file there, pulls, runs `migrate` where the file declares it, brings the stack up, and waits for every service that declares a healthcheck to report `healthy`.
-On failure it restores the previous `compose.yaml`, `.env` and `.env.secret` together and brings the stack up again; the route is not rolled back, since it joins the hostname to a port that does not change.
+Then it writes the rendered file there, pulls and runs `migrate` where the file declares it and the rendered file changed, brings the stack up, and waits for every service that declares a healthcheck to report `healthy`.
+A run in which no file changed re-creates no container.
+On failure it restores the files it replaced together and brings the stack up again; the route is not rolled back, since it joins the hostname to a port that does not change.
 The header of the stack playbook in `tooling` states its steps.
 
 A failure before `up`, a pull or a migrate, leaves the running containers as they were, so the previous deployment keeps serving; the failing job is the alert.
@@ -221,6 +222,7 @@ Rollback needs no memory across runs: the deploy keeps the previous files until 
 The rollback path never pulls: it has to work while the registry is down or a tag has been pruned, so it re-launches the cached images under the compose file the stack was serving from.
 
 The wait is deadline-based, not one-shot: the deploy waits until every service that declares a healthcheck reports `healthy` to Docker or a deadline expires, so a transient blip inside the window is absorbed.
+The deadline is sixty seconds for the whole wait, and a healthcheck's `start_period` does not extend it; a stack that needs longer raises it with `plx deploy -- -e stack_wait_timeout=<seconds>`.
 A down database fails the deploy, correctly, since the new code cannot serve, and the ensuing rollback is harmless by idempotence; the deploy acts on *whether* the services turned healthy, never on *why* not.
 The alert is deliberately minimal: hand-run, it is the deploy's nonzero exit and its stderr; mounted in CI, the failing job *is* the alert, surfaced however the forge notifies.
 A richer channel is an observability concern (§ 12.4 PLX).
@@ -230,7 +232,7 @@ By the time a healthcheck fails, `migrate` has already run, and the old code com
 That is sound only because the stateful profile makes it sound: every migration is backward-compatible with the release the environment currently runs (`PLX-Stack/Stateful/ExpandContract`).
 For the rare deploy that deliberately breaks that discipline, reverting is a restore from backup, not a re-up.
 
-A *first* deploy has no previous compose file: if a service does not turn healthy, the deploy fails loudly, and bringing a new stack up is the operator's supervised act.
+A *first* deploy has no previous compose file: if a service does not turn healthy, the deploy takes down the containers and networks it started, keeps the volumes, and fails loudly, and bringing a new stack up is the operator's supervised act.
 The deploy removes nothing ([§ 3 PLX-Platform](platform.md)).
 `compose up -d` re-creates containers in place, so every deploy that changes a service costs it a few seconds of downtime, the accepted trade at this scale; zero-downtime choreography is a deferred decision with a trigger (§ 6.9 PLX).
 
@@ -242,8 +244,10 @@ An app repo's job `deploy` runs `plx deploy` in that checkout: it takes the envi
 The operations repo's job `deploy` runs `plx deploy --environment production` in its own checkout, on a push to `main` that touches a stack or started by hand, where it can be run dry: it deploys every stack of the repo, each of software the tenant does not build and so with the images its committed compose file pins, that has the environment file `production.yaml`.
 Either deploys the stacks all at once; each stack's narration is printed as one block, and the run ends with one line per stack.
 A stack that ran ends with the stack playbook's own result, `✓` for a deploy that went through and `✗` for one that was rolled back or failed; the verb adds its own lines for a stack without a file for the environment, an interrupted run and a run that ended before the playbook's last line, and the header of `deploy.ts` in `tooling` holds the words.
+In CI a run whose environment files list secrets and that has no vault token is refused before any host is reached.
 The exit code decides: one stack's failure stops no other's deploy and fails the run, a stack without a file for the environment is a skipped line and no error where another stack has one, and a run in which no stack has a file for the environment fails, since a silent omission would report a deploy that never ran.
 A signal to `plx deploy` stops every playbook run, reports the stacks it stopped as interrupted and ends non-zero, and a playbook run that takes more than an hour is stopped and fails.
+Arguments after `--` reach every playbook run; the playbook refuses `--limit`, `--tags` and `--skip-tags`, since it takes its one host from the environment's file.
 Hand-run, it is `plx deploy --environment <name>` in any repo's checkout, and the person needs `ansible-playbook`, the collection, ssh access to the host as the deploy user, a session of the vault's CLI where the environment has secrets, and Docker with buildx logged in to the registry where a stack with a file for the environment runs an app of the repo, all only where some stack has one.
 `plx -n deploy …` reads everything, the digests among them, and runs each stack's playbook with `--check --diff`: it reaches the host, changes nothing there, and keeps the rendered files in a temporary directory it names, and the `ansible-playbook` command it prints, without `--check --diff`, is the deploy, which is what makes a forge-less deploy possible, with or without the tool.
 The deploy host is substance: the `host` of the environment's file ([§ 3 PLX-Stack](../contracts/stack.md)).
@@ -265,7 +269,7 @@ A red staging deploy directly falsifies `develop`'s prod-readiness, hence the pr
 ## § 8 Where the jobs run
 
 > - `PLX-Delivery/PrivateRunners`: A runner of the tenant's own MUST serve only that tenant's private repos.
-> - `PLX-Delivery/CIVault`: What a CI job reads MUST live in the vault `<owner>-ci` ([§ 3 PLX-Secrets](secrets.md)), and what a runner host reads when it is set up in the vault `<owner>-ci-host`, which no job reads; a job MUST read `<owner>-ci` through its runner's Connect server or with one service account token, which is then the one secret of that vault its repo holds, and CI's credentials MUST reach a workflow in no other way; the exceptions are the credentials of the tenant's GitHub App, which a repo that reads nothing else from the vault MAY hold on the forge instead, as the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY`, and the deploy key and the read-only token of the vault `<owner>`, which a repo that deploys MUST hold as repository secrets ([§ 3 PLX-Secrets](secrets.md)).
+> - `PLX-Delivery/CIVault`: What a CI job reads MUST live in the vault `<owner>-ci` ([§ 3 PLX-Secrets](secrets.md)), and what a runner host reads when it is set up in the vault `<owner>-ci-host`, which no job reads; a job MUST read `<owner>-ci` through its runner's Connect server or with one service account token, which is then the one secret of that vault its repo holds, and CI's credentials MUST reach a workflow in no other way; the exceptions are the credentials of the tenant's GitHub App, which a repo that reads nothing else from the vault MAY hold on the forge instead, as the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY`, and the deploy key and the read-only token of the vault `<owner>`, which a repo that deploys MUST hold as the repository secrets `DEPLOY_SSH_KEY` and `DEPLOY_VAULT_TOKEN` ([§ 3 PLX-Secrets](secrets.md)).
 > - `PLX-Delivery/TrustedCache`: A key of the tenant's cache buckets MUST NOT be held outside its runner hosts and the vault `<owner>-ci-host`, and a token of a trusted cache server MUST NOT be held outside the runner hosts, the vaults `<owner>-ci` and `<owner>-ci-host`, and CI's jobs; a development machine or an agent session MAY hold the token of a shared cache server.
 
 This section binds every repo that mounts a verb on the forge, and the tenant that keeps runner hosts and caches.
@@ -353,7 +357,7 @@ What a job reads lives in the vault `<owner>-ci`, and `plx-ci setup` reads it th
 | `turbo-cache` | `shared-token`, `trusted-token` | a job on the forge's runners of a repo that names a cache host |
 
 What a runner host reads when it is set up lives in a vault of its own, `<owner>-ci-host`, and reaches no job: the key of the tenant's GitHub App, the buckets' keys, the overlay's setup key, the Connect server's credentials, and the cache host's fixed tokens.
-Whether an app repo's workflows hand their jobs the service account token of `<owner>-ci` is the answer `ci_service_account`; with no, they do not mention it, for a repo whose jobs all read the vault through a Connect server; a package repo's and an operations repo's hand it to their jobs `changeset`, `update` and `deploy`, and to no job `repo`.
+Whether an app repo's workflows hand their jobs the service account token of `<owner>-ci` is the answer `ci_service_account`; with no, they do not mention it, for a repo whose jobs all read the vault through a Connect server; a package repo's and an operations repo's hand it to their jobs `changeset` and `update`, and to no job `repo`; the job `deploy` of a repo whose overlay is `netbird` hands it to its setup step alone, to read the overlay's setup key, and the vault `<owner>` is read with the repository secret `DEPLOY_VAULT_TOKEN`.
 1Password limits the reads of a service account per hour and per day, which a day of CI can exhaust on 1Password's smaller tiers.
 A runner host runs a **Connect server** of its own where the tenant asks for one (`actions_runners_connect`), an encrypted copy of the CI vault on loopback whose address and token every slot carries, so that its jobs' reads leave that budget alone; without one, its jobs read the vault with the service account.
 Whether one set of Connect credentials serves several hosts at once is untried.
@@ -367,7 +371,7 @@ On GitHub Free, organisation secrets and variables reach public repositories onl
 
 **What a tenant sets up** once, by hand:
 
-- The vault `<owner>-ci` with the items above and its service account token; on every repo that deploys, the deploy key and the read-only token of the vault `<owner>` as repository secrets ([§ 3 PLX-Secrets](secrets.md)); and the App, installed on every repo.
+- The vault `<owner>-ci` with the items above and its service account token; on every repo that deploys, the deploy key and the read-only token of the vault `<owner>` as the repository secrets `DEPLOY_SSH_KEY` and `DEPLOY_VAULT_TOKEN` ([§ 3 PLX-Secrets](secrets.md)); and the App, installed on every repo.
   A tenant with no app to deploy and no vault sets `GH_CLIENT_ID` and `GH_PRIVATE_KEY` at its organisation instead.
 - The caches, for a tenant that keeps them: the two buckets with their lifecycle rule, and a storage key for each in `<owner>-ci-host`.
 - Under `byom`: the vault `<owner>-ci-host` with its items and a service account that reads it alone, the hosts in the map of the operations repo's `ci/` with the provider's token its pointer names and a durable place for its state, and, where a host runs one, a Connect server in 1Password with access to the CI vault alone.

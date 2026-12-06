@@ -28,6 +28,8 @@ There are two flows:
 - **Runtime secrets:** each entry under `secrets` of an environment's file is the same kind of `op://` pointer ([§ 3 PLX-Stack](../contracts/stack.md)).
   The stack playbook resolves it where it runs, a CI job or a person's machine, and writes the value to `.env.secret` in the environment's directory on the host; the stack's compose file loads it via `env_file`.
   In CI it reads the vault with a read-only service account token (§ 3); a person's run uses the person's own session of the vault's CLI.
+  A pointer whose value is empty in the vault is refused, so that a secret never reaches a container as nothing; a read that takes more than thirty seconds, which is mostly an unlock prompt nobody answers, fails the deploy.
+  `.env.secret` ends empty when the environment's last secret goes, so that no value outlives its pointer.
 
 `plx deploy` reads no secret: it hands the environment's file to the stack playbook, which resolves the pointers.
 One pointer syntax serves both flows, and every pointer lies in git beside what it serves: the platform's in the operations repo, a stack's in its environment files.
@@ -53,14 +55,15 @@ Rotating such a value is a two-step act, the running service told first, the vau
 ## § 3 Vaults per reader
 
 1Password grants access per vault, so the vaults are cut by who reads them, not by app.
-`<tenant>` is read by the deployer and holds the runtime secrets: by a deploy job with a read-only service account token, and by a person with the person's own session.
+`<tenant>` is read by the deployer and holds the runtime secrets: by a deploy job with a read-only service account token, the repository secret `DEPLOY_VAULT_TOKEN`, and by a person with the person's own session.
 It has one item per stack with one section per environment (`op://<tenant>/<stack>/production/<field>`, `staging` for a second environment, a further section for a further environment), and one item per shared service or host thing.
 `<tenant>-ci` is read by CI's jobs, with its service account or through a runner's Connect server, and holds CI's own credentials by service, and one item per app repo for its build-time secrets, `repo_<repo>`.
 That item has no environment dimension, because an image is built once and promoted ([§ 4 PLX-Delivery](delivery.md)); which items exist, and which job reads each, is [§ 8 PLX-Delivery](delivery.md).
 `<tenant>-ci-host` is read by the tenant's runner hosts alone, when they are set up, and reaches no job.
 
 A repo whose jobs read `<tenant>-ci` with its service account holds that token, and none where they read it through a Connect server alone.
-A repo that deploys holds two more as repository secrets: the private key its deploy reaches the hosts with, and the read-only service account token of `<tenant>`; no GitHub environment holds them.
+A repo that deploys holds two more as repository secrets: `DEPLOY_SSH_KEY`, the private key its deploy reaches the hosts with, and `DEPLOY_VAULT_TOKEN`, the read-only service account token of `<tenant>`; no GitHub environment holds them.
+The workflow hands the token to the step that runs `plx deploy` alone, with no Connect credentials beside it, since a runner's Connect server serves the vault `<tenant>-ci`; in CI a deploy whose environment files list secrets and that has no token is refused before any host is reached.
 Every other credential a job needs it loads from the vault by pointer, so rotating it is a change in the vault and nothing in the repo.
 The one exception is the key of the tenant's GitHub App, which a repo that reads nothing else from the vault may hold on the forge instead, for the jobs that only push ([§ 8 PLX-Delivery](delivery.md)).
 Hosts and other non-secret facts never go into a vault: an environment's host, hostname and values are in its file ([§ 3 PLX-Stack](../contracts/stack.md)), and sensitivity is the one property that forces a value out of git.

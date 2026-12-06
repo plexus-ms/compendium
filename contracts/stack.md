@@ -13,7 +13,7 @@ The stack contract is the seam between a stack and the host the platform prepare
 A **stack** is one compose file of zero or more apps and other services, and it is the unit of deployment: what is deployed, rolled back and given an environment is always a whole stack.
 An **app** is a package that runs, with one Dockerfile and one image ([PLX-App](app.md)); a stack names its apps by their images and runs them beside whatever else it needs, a database, a worker, an image the tenant does not build.
 Software the tenant does not build is a stack with zero apps: its compose file pins images someone else builds, and nothing else sets it apart.
-An **environment** is one stack on one host with its full configuration, held in a file beside the stack's compose file (§ 3); its name, such as `production` or `staging`, is one lowercase word without `-` (§ 1.2 PLX).
+An **environment** is one stack on one host with its full configuration, held in a file beside the stack's compose file and declared in its repo's root marker (§ 3); its name, such as `production` or `staging`, is one lowercase word without `-` (§ 1.2 PLX).
 
 On one side are the stack's authors, who write its compose file, its marker and its environment files in its repo.
 On the other side are the platform, which prepares a host for any stack and knows none, and the deployer, which brings a stack's environment onto its host: `plx deploy`, run by a CI job or by a person, which renders the stack's compose file and runs the stack playbook with the environment's file ([§ 6 PLX-Delivery](../approaches/delivery.md)).
@@ -165,10 +165,13 @@ Software the tenant does not build fits without a second mechanism: its stack li
 > - `PLX-Stack/EnvironmentFile`: Every environment of a stack MUST be one file in the stack's directory, named after the environment, `<environment>.yaml`, with a name of lowercase letters alone, and the stack's directory MUST NOT hold a file `<name>.yml`; the file MUST set `host`, the SSH destination of the environment's host, an address with an optional `user@` before it and an optional `:port` after it, MUST set no keys but `host`, `hostname`, the public name the proxy serves, `env`, a map of names to strings, and `secrets`, a map of names to `op://` pointers, MUST NOT list a name under both `env` and `secrets`, and MUST NOT list a variable of the table below under either.
 > - `PLX-Stack/EnvironmentParity`: The environment files of a stack MUST all list the same names under `env`, and the same names under `secrets`.
 > - `PLX-Stack/EnvironmentCoverage`: Every variable the stack's compose file interpolates, but for the variables of the table below, MUST be listed under `env` of its environment files, and a secret MUST reach a container through `env_file` alone, never by interpolation.
+> - `PLX-Stack/DeclaredEnvironment`: Every environment file of a stack MUST name an environment its repo declares under `environments` in its root marker.
+> - `PLX-Stack/DeclaredEnvironmentFile`: Every environment a repo declares under `environments` in its root marker MUST have a file in at least one of the repo's stacks.
 
 `plx doctor` checks `PLX-Stack/EnvFileLoad` on the service that publishes the loopback port and on every service that runs the image of one of the stack's apps, and of `PLX-Stack/NoCommittedSecrets` that the repo tracks no `.env` and no `.env.secret`.
 It checks `PLX-Stack/EnvironmentFile`, of `host` its form and not that the host answers, refusing a number or a boolean under `env` with the advice to quote it, and checks `PLX-Stack/EnvironmentParity`.
 It checks of `PLX-Stack/EnvironmentCoverage` that every variable interpolated in a value of the compose file is listed under `env` of every environment file; it reads no key of the compose file, and not how a secret reaches a container.
+It checks `PLX-Stack/DeclaredEnvironment` and `PLX-Stack/DeclaredEnvironmentFile`, the files and the declaration, not the branches.
 
 The seam is "the deployer hands the stack an environment", and the environment is a file beside the stack.
 An environment's file lies in the stack's directory and is named after the environment, `stack/production.yaml` or `stacks/<stack>/staging.yaml`, and it holds the whole of the environment's configuration: the host, the public name, the values, and pointers to the secrets in the tenant's vault ([PLX-Secrets](../approaches/secrets.md)).
@@ -197,8 +200,9 @@ Compose reads `.env` for interpolation and nothing else, so a secret reaches a c
 What a service reads beyond that is recorded in its code or its image's documentation, and no file in between declares or validates the variables: whether an app checks its environment at startup is its interior.
 A process that cannot start never turns healthy, and the deploy restores the previous files as for any other bad release (§ 7).
 
-An environment is declared by its file and by nothing else on the stack's side.
-Deleting the file takes the environment out of every later deploy; what becomes of it on its host is [§ 3 PLX-Platform](../approaches/platform.md).
+A repo declares its environments in its root marker (§ 1.4 PLX), each with the branch it promotes from ([§ 3 PLX-Delivery](../approaches/delivery.md)), and a stack has an environment by its file.
+The declaration and the files meet in the two checks above: a file names a declared environment, and a declared environment has a file in some stack, while a stack may leave out an environment that another stack has.
+Deleting a stack's file takes the environment out of every later deploy of that stack; what becomes of it on its host is [§ 3 PLX-Platform](../approaches/platform.md).
 
 The reserved vocabulary is small, and each name has one provider:
 
@@ -207,16 +211,11 @@ The reserved vocabulary is small, and each name has one provider:
 | `COMPOSE_PROJECT_NAME` | stack playbook, `<stack>-<environment>` (§ 6) | deploy | `.env`, read implicitly |
 | `PLEXUS_LOOPBACK_PORT` | stack playbook, allocated on the host where the environment has a `hostname` (§ 4) | first deploy of the environment, kept after | `.env`, read implicitly |
 | `PLEXUS_TAG` | the deployer, the commit it deploys | deploy | resolved with each app's image name to the image's digest, which the rendered file pins in its place |
-| `PLEXUS_COMMIT_SHA` | deploy verb, the commit it deploys | deploy | pinned into the compose file, where it uses the placeholder |
 
-The one asymmetry is ownership: the port has a file with an owner on the host, the tag does not; it is the release itself, known only at deploy time.
+The one asymmetry is ownership: the port has a file with an owner on the host, the tag does not; it is the commit being deployed, known only at deploy time.
 Pinning the digest in place of the tag makes the file on the host the complete run shape: a human and the deploy both run a bare `docker compose up -d`, and compose finds everything it needs in the directory.
 
-The last is optional on both sides: it says which commit a deployment was started from, in full.
-A service that wants it passes it on in the stack's compose file, `PLEXUS_COMMIT_SHA: ${PLEXUS_COMMIT_SHA:-}`, and finds it empty where nothing hands it over, as in development.
-A compose file without the placeholder is deployed as it is.
-The commit is never built into an image, since one image serves every environment.
-A service that takes it is re-created by every deploy, since its configuration changes with every commit.
+The deploy hands a container no version and no commit: an app's version, the commit its image was built from and the hash of its build are three variables its image carries, under the same reserved prefix ([§ 10 PLX-App](app.md)).
 
 
 ## § 4 One HTTP port

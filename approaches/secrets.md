@@ -27,7 +27,7 @@ There are two flows:
   The playbook wrapper (`ansible-playbookw`) runs `op run -- ansible-playbook <playbook>`, which resolves the pointers into env vars the playbook reads.
 - **Runtime secrets:** each entry under `secrets` of an environment's file is the same kind of `op://` pointer ([§ 3 PLX-Stack](../contracts/stack.md)).
   The stack playbook resolves it where it runs, a CI job or a person's machine, and writes the value to `.env.secret` in the environment's directory on the host; the stack's compose file loads it via `env_file`.
-  In CI it reads the vault with a read-only service account token (§ 3); a person's run uses the person's own session of the vault's CLI.
+  In CI it reads the vault with the job's credential for the vault `<tenant>-ci` (§ 3); a person's run uses the person's own session of the vault's CLI.
   A pointer whose value is empty in the vault is refused, so that a secret never reaches a container as nothing; a read that takes more than thirty seconds by default, which is mostly an unlock prompt nobody answers, fails the deploy.
   `.env.secret` ends empty when the environment's last secret goes; the last values stay in `.env.secret.prev`, mode 0600, on the host until `.env.secret` changes again.
 
@@ -55,15 +55,16 @@ Rotating such a value is a two-step act, the running service told first, the vau
 ## § 3 Vaults per reader
 
 1Password grants access per vault, so the vaults are cut by who reads them, not by app.
-`<tenant>` is read by the deployer and holds the runtime secrets: by a deploy job with a read-only service account token, the repository secret `DEPLOY_VAULT_TOKEN`, and by a person with the person's own session.
-It has one item per stack with one section per environment (`op://<tenant>/<stack>/<environment>/<field>`, as in `op://acme/shop/production/database-password`), and one item per shared service or host thing.
-`<tenant>-ci` is read by CI's jobs, with its service account or through a runner's Connect server, and holds CI's own credentials by service, and one item per app repo for its build-time secrets, `repo_<repo>`.
-That item has no environment dimension, because an image is built once and promoted ([§ 4 PLX-Delivery](delivery.md)); which items exist, and which job reads each, is [§ 8 PLX-Delivery](delivery.md).
+`<tenant>-ci` is read by CI's jobs, with its service account or through a runner's Connect server, and holds CI's own credentials by service, one item per app repo for its build-time secrets, `repo_<repo>`, and the runtime secrets a deploy resolves.
+The item `repo_<repo>` has no environment dimension, because an image is built once and promoted ([§ 4 PLX-Delivery](delivery.md)); which items exist, and which job reads each, is [§ 8 PLX-Delivery](delivery.md).
+The runtime secrets have one item per stack with one section per environment (`op://<tenant>-ci/<stack>/<environment>/<field>`, as in `op://acme-ci/shop/production/database-password`), and one item per shared service or host thing.
+A deploy job reads them with the credential it reads the rest of the vault with, and a person deploying by hand reads the same vault with the person's own session.
+`<tenant>` is read by an operator, with the operator's own session, for the secrets of the operations repo's playbooks and its Terraform root (`secrets.env` and `ci/secrets.env`); no CI job and no deploy reads it.
 `<tenant>-ci-host` is read by the tenant's runner hosts alone, when they are set up, and reaches no job.
 
 A repo whose jobs read `<tenant>-ci` with its service account holds that token, and none where they read it through a Connect server alone.
-A repo that deploys holds two more as repository secrets: `DEPLOY_SSH_KEY`, the private key its deploy reaches the hosts with, and `DEPLOY_VAULT_TOKEN`, the read-only service account token of `<tenant>`; no GitHub environment holds them.
-The workflow hands the token to the step that runs `plx deploy` alone, with no Connect credentials; in CI a deploy whose environment files list secrets and that has no token is refused before any host is reached.
+A repo that deploys holds no secret beyond that: the private key its deploy reaches the hosts with is the item `deploy-ssh` of `<tenant>-ci`, which `plx-ci setup` reads, and the workflow hands the same token to the step that runs `plx deploy`, with which the stack playbook resolves the environment files' pointers; where the runner carries a Connect server, that server is used and the token is not.
+In CI a deploy whose environment files list secrets and that has neither that token nor a Connect server is refused before any host is reached, and a deploy job without a credential, or whose vault lacks the item, fails before any host is reached.
 Every other credential a job needs it loads from the vault by pointer, so rotating it is a change in the vault and nothing in the repo.
 The one exception is the key of the tenant's GitHub App, which a repo that reads nothing else from the vault may hold on the forge instead, for the jobs that only push ([§ 8 PLX-Delivery](delivery.md)).
 Hosts and other non-secret facts never go into a vault: an environment's host, hostname and values are in its file ([§ 3 PLX-Stack](../contracts/stack.md)), and sensitivity is the one property that forces a value out of git.
@@ -76,11 +77,14 @@ This section is prose; it becomes requirements when a second tenant holds the tw
 
 Two trade-offs are accepted in writing.
 
-**One vault token reads the tenant's whole vault.**
-The read-only service account token a repo's deploy holds reads all of `<tenant>`: the secrets of every stack and every environment of the tenant, not only those of the repo's own stacks.
+**One token reads the whole vault.**
+The service account token a repo holds for CI reads all of `<tenant>-ci`, the deploy key among its items: the secrets of every stack and every environment, not only those of the repo's own stacks.
+On the forge's runners the token is held by the step of `plx-ci setup` of each job that is handed it (the job `repo` of an app repo, `deploy`, `changeset`, `update` and an environment's promotion), and by the step of `plx deploy`, and by no other step; which job is handed it under which answer is [§ 8 PLX-Delivery](delivery.md).
+The step of `plx-ci setup` runs before the repo's code is built or tested, but in every job except `deploy` under the checkout's own mise configuration, its tool pins and its environment, so whoever can change that configuration on a branch can reach the token.
+On a slot of a runner host that runs a Connect server, every step holds the server's token, which reads the same vault, so the repo's own code in a job `repo` can read the deploy key.
 
-**Whoever can push a branch to a repo can read its deploy key and its vault token.**
-A workflow that runs on a pushed branch can be handed the repository's secrets, so whoever may push to a repo may read every runtime secret of the tenant and hold its deploy key ([§ 3 PLX-Platform](platform.md) says what that key can do).
+**Whoever can push a branch to a repo can read its token, and with it the deploy key.**
+A workflow that runs on a pushed branch can be handed the repository's secrets, so whoever may push to a repo may read every secret the token reads, which includes the deploy key ([§ 3 PLX-Platform](platform.md) says what that key can do).
 
 Deferred: a vault per product, read by the deploys of that product's repos alone, and GitHub environments restricted to one branch each, which would hand a deploy's credentials only to a run on that branch.
 Revisited when a host is shared by stacks whose repos different people may write to, or when the methodology has settled.

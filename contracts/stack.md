@@ -186,7 +186,7 @@ env:
   PUBLIC_URL: https://shop.example.com
   LOG_LEVEL: info
 secrets:
-  DATABASE_PASSWORD: op://acme/shop/production/database-password
+  DATABASE_PASSWORD: op://acme-ci/shop/production/database-password
 ```
 
 `host` is an SSH destination, not a name from an inventory, so that a deploy reads only its own repo ([§ 6 PLX-Delivery](../approaches/delivery.md)).

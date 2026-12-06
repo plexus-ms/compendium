@@ -286,7 +286,7 @@ A job `deploy` runs `plx deploy` in that checkout: it takes the environment from
 The operations repo's does the same in its own checkout, where every stack is of software the tenant does not build and so runs the images its committed compose file pins; started by hand, it can be run dry.
 Either deploys the stacks all at once; each stack's narration is printed as one block, and the run ends with one line per stack.
 A stack that ran ends with the stack playbook's own result, `✓` for a deploy that went through and `✗` for one that was rolled back or failed; the verb adds its own lines for a stack without a file for the environment, an interrupted run and a run that ended before the playbook's last line, and the header of `deploy.ts` in `tooling` holds the words.
-In CI a run whose environment files list secrets and that has no vault token is refused before any host is reached.
+In CI a run whose environment files list secrets and that has neither the token of the CI vault nor a Connect server is refused before any host is reached.
 The exit code decides: one stack's failure stops no other's deploy and fails the run, a stack without a file for the environment is a skipped line and no error where another stack has one, and a run in which no stack has a file for the environment fails, since a silent omission would report a deploy that never ran.
 A signal to `plx deploy` stops every playbook run, reports the stacks it stopped as interrupted and ends non-zero, and a playbook run that takes more than an hour is stopped and fails.
 Arguments after `--` reach every playbook run, and what the playbook refuses is in its header.
@@ -312,7 +312,7 @@ An environment that promotes itself is promoted only after a green run on its so
 ## § 8 Where the jobs run
 
 > - `PLX-Delivery/PrivateRunners`: A runner of the tenant's own MUST serve only that tenant's private repos.
-> - `PLX-Delivery/CIVault`: What a CI job reads MUST live in the vault `<owner>-ci` ([§ 3 PLX-Secrets](secrets.md)), and what a runner host reads when it is set up in the vault `<owner>-ci-host`, which no job reads; a job MUST read `<owner>-ci` through its runner's Connect server or with one service account token, which is then the one secret of that vault its repo holds, and CI's credentials MUST reach a workflow in no other way; the exceptions are the credentials of the tenant's GitHub App, which a repo that reads nothing else from the vault MAY hold on the forge instead, as the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY`, and the deploy key and the read-only token of the vault `<owner>`, which a repo that deploys MUST hold as repository secrets ([§ 3 PLX-Secrets](secrets.md)).
+> - `PLX-Delivery/CIVault`: What a CI job reads MUST live in the vault `<owner>-ci` ([§ 3 PLX-Secrets](secrets.md)), and what a runner host reads when it is set up in the vault `<owner>-ci-host`, which no job reads; a job MUST read `<owner>-ci` through its runner's Connect server or with one service account token, which is then the one secret of that vault its repo holds, and CI's credentials MUST reach a workflow in no other way; the exception is the credentials of the tenant's GitHub App, which a repo that reads nothing else from the vault MAY hold on the forge instead, as the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY`.
 > - `PLX-Delivery/TrustedCache`: A key of the tenant's cache buckets MUST NOT be held outside its runner hosts and the vault `<owner>-ci-host`, and a token of a trusted cache server MUST NOT be held outside the runner hosts, the vaults `<owner>-ci` and `<owner>-ci-host`, and CI's jobs; a development machine or an agent session MAY hold the token of a shared cache server.
 
 This section binds every repo that mounts a verb on the forge, and the tenant that keeps runner hosts and caches.
@@ -330,7 +330,9 @@ A runner host runs container slots of two kinds, named for the jobs they run, an
 A `repo` slot runs a repo's own code, the jobs `repo`, `changeset` and `update` among it.
 It shares the host's tool caches, pnpm store and Playwright's browsers with the other `repo` slots, and holds the tokens of the host's cache servers.
 A `delivery` slot runs `deploy` and nothing of a repo's code, mounts nothing another job can write, and holds no cache token.
-A job on a `repo` slot can therefore change a tool or a stored package that a later job there runs, a build that holds the trusted cache's token and the server-actions key among them; that is accepted inside CI, which is the trusted cache's boundary, as long as a `repo` slot cannot read the deploy key, which is a repository secret the template hands to the job `deploy` alone ([§ 4 PLX-Secrets](secrets.md)).
+A job on a `repo` slot can therefore change a tool or a stored package that a later job there runs, a build that holds the trusted cache's token and the server-actions key among them; that is accepted inside CI, which is the trusted cache's boundary.
+The code of a `repo` slot also holds the Connect server's token, which reads the deploy key and every runtime secret of the vault `<owner>-ci` ([§ 4 PLX-Secrets](secrets.md)).
+Separate `delivery` slots therefore do not keep the deploy key from a `repo` job; they keep a `repo` job from changing what a deploy runs, and give a deploy no cache token.
 The role `actions_runners` takes the slots as a map by kind, each with a count and a memory cap, and its defaults in `tooling` say how a slot registers: just in time, for one job in a fresh container of the environment image, so that nothing registered outlives its job and no registration token is stored.
 
 **The runner host** holds its slots, the BuildKit service, its two cache servers and the environment image, and runs nothing else.
@@ -396,11 +398,12 @@ What a job reads lives in the vault `<owner>-ci`, and `plx-ci setup` reads it th
 |---|---|---|
 | `repo_<repo>` | `server-actions-key` | the job `repo` of an app repo (§ 4) |
 | `github-app` | `client-id`, `private-key` | the jobs that push, `update`, `changeset` and an environment's promotion, where the forge holds no credentials of the App ([PLX-Updates](updates.md), §§ 3 and 5) |
+| `deploy-ssh` | `private key` | the job `deploy` of every repo that deploys |
 | `netbird` | `setup-key` | a job on the forge's runners under `netbird` |
 | `turbo-cache` | `shared-token`, `trusted-token` | a job on the forge's runners of a repo that names a cache host |
 
 What a runner host reads when it is set up lives in a vault of its own, `<owner>-ci-host`, and reaches no job: the key of the tenant's GitHub App, the buckets' keys, the overlay's setup key, the Connect server's credentials, and the cache host's fixed tokens.
-Whether an app repo's workflows hand their jobs the service account token of `<owner>-ci` is the answer `ci_service_account`; with no, they do not mention it, for a repo whose jobs all read the vault through a Connect server; a package repo's and an operations repo's hand it to their jobs `changeset` and `update`, and to no job `repo`; the job `deploy` of a repo whose overlay is `netbird` hands it to its setup step alone, to read the overlay's setup key, and the vault `<owner>` is read with the repository secret `DEPLOY_VAULT_TOKEN`.
+Whether an app repo's workflows hand their jobs the service account token of `<owner>-ci` is the answer `ci_service_account`; with no, they do not mention it, for a repo whose jobs all read the vault through a Connect server; a package repo's and an operations repo's hand it to their jobs `changeset` and `update`, and to no job `repo`; the job `deploy` of a repo that deploys, where it answers `ci_service_account` yes, hands it to its setup step, which reads the deploy key and the overlay's setup key, and to the step of `plx deploy`, whose stack playbook resolves the environment files' pointers, which a tenant keeps in the vault `<owner>-ci`; where the runner carries a Connect server, `plx deploy` reads through it and does not use the token, as setup does.
 1Password limits the reads of a service account per hour and per day, which a day of CI can exhaust on 1Password's smaller tiers.
 A runner host runs a **Connect server** of its own where the tenant asks for one (`actions_runners_connect`), an encrypted copy of the CI vault on loopback whose address and token every slot carries, so that its jobs' reads leave that budget alone; without one, its jobs read the vault with the service account.
 Whether one set of Connect credentials serves several hosts at once is untried.
@@ -414,10 +417,10 @@ On GitHub Free, organisation secrets and variables reach public repositories onl
 
 **What a tenant sets up** once, by hand:
 
-- The vault `<owner>-ci` with the items above and its service account token; on every repo that deploys, the deploy key and the read-only token of the vault `<owner>` as the repository secrets `DEPLOY_SSH_KEY` and `DEPLOY_VAULT_TOKEN` ([§ 3 PLX-Secrets](secrets.md)); and the App, installed on every repo.
+- The vault `<owner>-ci` with the items above, among them `deploy-ssh` for every repo that deploys, the runtime secrets the environment files' pointers name, in the shape `op://<owner>-ci/<stack>/<environment>/<field>`, and its service account token ([§ 3 PLX-Secrets](secrets.md)); and the App, installed on every repo.
   A tenant with no app to deploy and no vault sets `GH_CLIENT_ID` and `GH_PRIVATE_KEY` at its organisation instead.
 - The caches, for a tenant that keeps them: the two buckets with their lifecycle rule, and a storage key for each in `<owner>-ci-host`.
-- Under `byom`: the vault `<owner>-ci-host` with its items and a service account that reads it alone, the hosts in the map of the operations repo's `ci/` with the provider's token its pointer names and a durable place for its state, and, where a host runs one, a Connect server in 1Password with access to the CI vault alone.
+- Under `byom`: the vault `<owner>-ci-host` with its items and a service account that reads it alone, the hosts in the map of the operations repo's `ci/` with the provider's token its pointer names and a durable place for its state, and, where a host runs one, a Connect server in 1Password with access to the CI vault alone, which holds the deploy key and the runtime secrets.
 - Under `netbird`: a setup key whose policy allows the app hosts' SSH and the cache host's ports, and the policy that admits only CI's ephemeral peers to the cache host's trusted port.
 
 **The sweep** is the workflow `housekeeping` of an operations repo that answers `housekeeping`, which sweeps daily the throwaway instances that the pipelines of an earlier Plexus version launched.

@@ -79,7 +79,7 @@ Two trade-offs are accepted in writing.
 
 **One token reads the whole vault.**
 The service account token a repo holds for CI reads all of `<tenant>-ci`, the deploy key among its items: the secrets of every stack and every environment, not only those of the repo's own stacks.
-On the forge's runners the token is held by the step of `plx-ci setup` of each job that is handed it, and by the step of `plx deploy`, and by no other step: the job `repo` of an app repo, `deploy` and an environment's promotion where the repo answers `ci_service_account` yes, and `changeset` and `update`, which are handed it whatever the repo answers.
+On the forge's runners the token is held by the step of `plx-ci setup` of each job that is handed it (the job `repo` of an app repo, `deploy`, `changeset`, `update` and an environment's promotion), and by the step of `plx deploy`, and by no other step; which job is handed it under which answer is [§ 8 PLX-Delivery](delivery.md).
 The step of `plx-ci setup` runs before the repo's code is built or tested, but in every job except `deploy` under the checkout's own mise configuration, its tool pins and its environment, so whoever can change that configuration on a branch can reach the token.
 On a slot of a runner host that runs a Connect server, every step holds the server's token, which reads the same vault, so the repo's own code in a job `repo` can read the deploy key.
 

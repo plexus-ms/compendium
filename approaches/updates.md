@@ -83,7 +83,7 @@ A security fix comes alone and at once, but still after the three-day release ag
 In an emergency a human excludes the one version in `pnpm-workspace.yaml`.
 
 Two sub-presets sharpen the shared one, and the `renovate.json` of `updates` extends them.
-An operations repo extends `operations`, under which the weekly group waits for a human: there a merge to `main` deploys a third-party image to production, and the only check before it is the playbooks' syntax.
+An operations repo extends `operations`, under which the weekly group waits for a human: there a merge to `main` reaches a host by promotion, with no human in between where an environment promotes itself from `main`, a third-party image among it, and the only check before it is the playbooks' syntax.
 A package repo extends `library`, which keeps published ranges wide.
 An upstream release inside a range reaches only the lock file, which owes no changeset and forces no release, and a peer range is widened so that consumers on the older major keep working.
 

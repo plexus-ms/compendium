@@ -1,7 +1,7 @@
 ---
 title: The Plexus CLI
 short_title: CLI
-description: The plx family of command-line tools — the published plx with the tenant's and the operator's verbs, plx-ci with the CI verbs and plx-template, the template engine, and the unpublished plx-dev that cuts the version — why it replaced the shell scripts, where it lives, what it must not become, and how a repo takes it.
+description: The plx family of command-line tools — the published plx with the tenant's and the operator's verbs, plx-ci with the CI verbs and plx-template, the template engine, and the unpublished plx-dev that cuts the Plexus version — why it replaced the shell scripts, where it lives, what it must not become, and how a repo takes it.
 code: PLX-CLI
 maturity: candidate
 binds: repo
@@ -14,7 +14,7 @@ This module is the `plx` family of command-line tools:
 - `plx`, published as `@plexus-ms/cli`, the base in every tenant repo, with the ops verbs a tenant's CI runs and the helpers an operator of many repos runs;
 - `plx-ci`, published as `@plexus-ms/cli-ci`, the CI verbs on top of it;
 - `plx-template`, published as `@plexus-ms/cli-template`, the template engine `plx` renders and merges with, a tool of its own that knows nothing of Plexus;
-- `plx-dev`, which cuts the version and is never published.
+- `plx-dev`, which cuts the Plexus version and is never published.
 
 `plx`, `plx-ci` and `plx-dev` are built on `@plexus-ms/lib`.
 `@plexus-ms/lib` renders and merges templates through `plx-template`, which depends on no Plexus package.
@@ -35,7 +35,11 @@ The page states the case for the tool and the rules that keep it a bag of verbs 
 - `requirements`, the standard's requirements check (§ 1.8 PLX);
 - `changeset`, the changeset a dependency bump owes ([§ 5 PLX-Delivery](delivery.md));
 - `umbrella up` and `umbrella down`, one pnpm workspace over several clones for developing a package in the app of another repo ([§ 5 PLX-Delivery](delivery.md));
-- `deploy`, the ops verb ([§ 6 PLX-Delivery](delivery.md)), which deploys every stack of a checkout that has a file for an environment, to the host that file names, through the stack playbook, the environment following from the forge's event and branch in a job or from `--environment`; it reads no repo but the checkout.
+- `deploy`, the ops verb ([§ 6 PLX-Delivery](delivery.md)), which deploys every stack of a checkout that has a file for an environment, to the host that file names, through the stack playbook, the environment following from the branch `env/<name>` in a job or from `--environment`; it reads no repo but the checkout;
+- `promote <name>`, which fast-forwards the branch `env/<name>` of a declared environment to where its declared source is ([§ 3 PLX-Delivery](delivery.md));
+- `release [major|minor|patch]`, which tags `main` with the repo's next version and creates its release on the forge ([§ 9 PLX-Delivery](delivery.md)).
+
+Which commands are `plx`'s and which tasks are a repo's is [§ 2 PLX-Repo](../contracts/repo.md).
 
 `new` tells a repo from an app by where the directory lies: inside a repo whose root holds a marker, it creates an app with the root marker's answers, and anywhere else a repo.
 A repo is created from its repo template with `updates` beside it, as in `plx new <dir> repo-turbo updates` or `plx new <dir> repo-operations updates` ([PLX-Updates](updates.md)).
@@ -64,11 +68,11 @@ The one command it runs is git's merge of a file; the birth commands a template 
 It has two verbs: `render` writes templates rendered with a set of answers into a directory, and `merge` three-way merges what changed between two renders into a directory that has local edits, leaving each conflict in its file between markers.
 An update is two renders and a merge, which a human can run by hand ([§ 3 PLX-Updates](updates.md)); the headers of its source state the manifest a template carries and the rules of the merge.
 
-`plx-dev` cuts a version (`ship`, § 1.5 PLX); it is the unpublished package `@plexus-ms/dev` in `tooling`, run from the maintainers' checkout of it (§ 3).
+`plx-dev` cuts a Plexus version (`ship`, § 1.5 PLX); it is the unpublished package `@plexus-ms/dev` in `tooling`, run from the maintainers' checkout of it (§ 3).
 
-The verbs serve three roles: the upstream, which cuts a version (`plx-dev ship`); a tenant repo, which lives on one (`update`, `apply`, `deploy`, `changeset`); and an operator of many repos, the maintainers or a tenant's own (`overview`, `doctor`, `new`, `update --recursive`, `umbrella`).
+The verbs serve three roles: the upstream, which cuts a Plexus version (`plx-dev ship`); a tenant repo, which lives on one and releases versions of its own (`update`, `apply`, `deploy`, `promote`, `release`, `changeset`); and an operator of many repos, the maintainers or a tenant's own (`overview`, `doctor`, `new`, `update --recursive`, `umbrella`).
 Two tests draw the line between the first and the other two: the upstream's verbs work with no knowledge of any consumer, and the tenant's and the operator's work with published artifacts and the tenant's own repos alone.
-The upstream's verbs are therefore not in `plx`, and `@plexus-ms/lib` holds nothing that cuts a version, so that a tenant repo pins nothing it cannot run.
+The upstream's verbs are therefore not in `plx`, and `@plexus-ms/lib` holds nothing that cuts a Plexus version, so that a tenant repo pins nothing it cannot run.
 The compendium's requirements check stays in `plx`: the compendium runs it from its pin in `mise check` like any repo's check, and it knows no consumer.
 The shell that remains is the platform template's playbook wrapper, which prefixes the vault's CLI, and the contract verbs both repo templates ship as mise tasks.
 
@@ -90,7 +94,7 @@ Everything else the deploy needs of it, it asks the running containers, which is
 **Rung one of the ladder for the verbs themselves.**
 A published `@plexus-ms/cli` is immutable and provenance-attested ([§ 5 PLX-Delivery](delivery.md)), pinned in a repo's `mise.toml` at the Plexus version, and moved by the pull request in which the repo takes a version ([§ 1 PLX-Updates](updates.md)).
 The version tag of `tooling` pins only what is no package, the collections, the Terraform modules and the sweep's workflow ([§ 8 PLX-Delivery](delivery.md)), and every version tag is locked by an immutable release (§ 1.6 PLX).
-The playbook wrapper and the `promote` task reach a tenant by a template, the second rung of § 4.3 PLX.
+The playbook wrapper reaches a tenant by a template, the second rung of § 4.3 PLX.
 For the verbs that is a tighter supply chain, not only better ergonomics.
 
 **Verbs that travel.**
@@ -114,7 +118,7 @@ Integration tests in `tooling` fake mise, docker, curl, `gh` and `npm`.
 Taking a version moves the tool's pins and re-renders the workflows in one pull request per consumer, so the verbs a workflow asks for are the ones the pinned `plx` has.
 A workflow that asks for a verb the pinned `plx` lacks fails as a usage error, loudly.
 
-The tool that cuts the version is neither pinned nor published (§ 1.5 PLX).
+The tool that cuts the Plexus version is neither pinned nor published (§ 1.5 PLX).
 The engine a repo is rendered with travels with the version: `plx` depends on `@plexus-ms/cli-template` at its own version, and the templates it carries are that version's (§ 1.5 PLX).
 An update renders the side of the version it runs at with its own engine, and the side of any other version with that version's `plx-template` and templates, fetched from the npm registry into a scratch directory, so that a version's templates are only ever rendered by its own engine and the operator's `PATH` has no say in it.
 The engine runs on the Node that runs `plx`, with git for the merge of a file, so a repo's templates need no tool of another runtime in the repo.

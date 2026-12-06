@@ -272,7 +272,7 @@ Transient dependency blips are the waiting deploy's problem, and handled there.
 > - `PLX-Stack/ComposeDelivery`: The deployer MUST render the stack's compose file from the invoking checkout of the stack's source repo at deploy time, with the image of every app pinned by digest, and hand it to the stack playbook, which writes it into the environment's directory, and the platform playbook MUST NOT copy it.
 > - `PLX-Stack/PreparedHost`: The platform MUST prepare every host a stack is deployed to with the deploy user, the directory `/opt/stacks` owned by that user, a directory of route fragments that the proxy imports and the deploy user may write, and one sudo rule that lets the deploy user reload the proxy and grants nothing else.
 
-The environment is part of the name for every environment, `production` included, so that one rule names every directory.
+The environment is part of the name for every environment, so that one rule names every directory.
 Since an environment's name holds no `-`, a directory's name splits into stack and environment at its last `-`.
 Container, network and volume names derive from the Compose project name, and naming the project after the directory keeps them the same wherever compose is invoked from.
 Neither the directory nor the project name carries the tenant's slug, since two tenants never share a host ([§ 4 PLX-Tenancy](tenancy.md)).
@@ -291,15 +291,15 @@ The deploy runs from a checkout of the stack's source repo, a CI job or a person
 
 ## § 7 The deploy
 
-> - `PLX-Stack/Deploy`: The deployer MUST run a stack's `migrate` service, where its compose file declares one, before it brings the stack up with a compose file that differs from the one the environment ran, MUST wait for every service that declares a healthcheck to report healthy, and on failure MUST restore every file of the environment's directory it replaced to its previous content, together, and bring the stack up again.
+> - `PLX-Stack/Deploy`: The deployer MUST run a stack's `migrate` service, where its compose file declares one, before it brings the stack up with a compose file that differs from the compose file in the environment's directory, or where the directory has none, MUST wait for every service that declares a healthcheck to report healthy, and on failure MUST restore every file of the environment's directory it replaced to its previous content, together, and bring the stack up again.
 
 The deploy, where the compose file changed, pulls and migrates, and brings the stack up, and Compose decides per container what to re-create: a container whose image digest and environment did not change keeps running.
-Where the compose file did not change, the same images, pinned by digest, run against the schema they migrated, and the deploy runs no `migrate`.
+The deploy runs no `migrate` where the compose file did not change.
 A failure before `up`, a pull or a migrate, leaves the running containers as they were.
 A first deploy has nothing to restore: when a service does not turn healthy it takes down what it started, keeps the volumes, and fails loudly.
 How the deploy does each step, which files it restores and what it leaves, and what it prints, is [§ 6 PLX-Delivery](../approaches/delivery.md); that it removes no environment is [§ 3 PLX-Platform](../approaches/platform.md).
 
-Restoring re-launches the previous images against a schema `migrate` has already changed, which is sound only under the stateful profile's discipline (§ 9.2).
+Restoring re-launches the previous images against a schema `migrate` may have changed, which is sound only under the stateful profile's discipline (§ 9.2).
 
 
 ## § 8 The stateless profile

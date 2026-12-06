@@ -290,9 +290,10 @@ The deploy runs from a checkout of the stack's source repo, a CI job or a person
 
 ## § 7 The deploy
 
-> - `PLX-Stack/Deploy`: The deployer MUST run a stack's `migrate` service, where its compose file declares one, before bringing the stack up, MUST wait for every service that declares a healthcheck to report healthy, and on failure MUST restore every file of the environment's directory it replaced to its previous content, together, and bring the stack up again.
+> - `PLX-Stack/Deploy`: The deployer MUST run a stack's `migrate` service, where its compose file declares one, before it brings the stack up with a compose file that differs from the one the environment ran, MUST wait for every service that declares a healthcheck to report healthy, and on failure MUST restore every file of the environment's directory it replaced to its previous content, together, and bring the stack up again.
 
 The deploy, where the compose file changed, pulls and migrates, and brings the stack up, and Compose decides per container what to re-create: a container whose image digest and environment did not change keeps running.
+Where the compose file did not change, the same images, pinned by digest, run against the schema they migrated, and the deploy runs no `migrate`.
 A failure before `up`, a pull or a migrate, leaves the running containers as they were.
 A first deploy has nothing to restore: when a service does not turn healthy it takes down what it started, keeps the volumes, and fails loudly.
 How the deploy does each step, which files it restores and what it leaves, and what it prints, is [§ 6 PLX-Delivery](../approaches/delivery.md); that it removes no environment is [§ 3 PLX-Platform](../approaches/platform.md).

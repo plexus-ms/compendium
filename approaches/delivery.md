@@ -223,7 +223,7 @@ A secret removed from an environment leaves its last value in `.env.secret.prev`
 The rollback path never pulls: it has to work while the registry is down or a tag has been pruned, so it re-launches the cached images under the compose file the stack was serving from.
 
 The wait is deadline-based, not one-shot: the deploy waits until every service that declares a healthcheck reports `healthy` to Docker or a deadline expires, so a transient blip inside the window is absorbed.
-The deadline is sixty seconds for the whole wait, and a healthcheck's `start_period` does not extend it;
+The deadline is sixty seconds for the whole wait, and a healthcheck's `start_period` does not extend it.
 A down database fails the deploy, correctly, since the new code cannot serve, and the ensuing rollback is harmless by idempotence; the deploy acts on *whether* the services turned healthy, never on *why* not.
 The alert is deliberately minimal: hand-run, it is the deploy's nonzero exit and its stderr; mounted in CI, the failing job *is* the alert, surfaced however the forge notifies.
 A richer channel is an observability concern (§ 12.4 PLX).

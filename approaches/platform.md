@@ -53,7 +53,7 @@ A fresh host is reached as root once (`mise platform -- -u root --limit <host>`)
 Ops changes are applied by `mise platform` in the tenant's operations repo, dry-run first with `-- --check --diff`.
 No playbook of a layer is mounted on CI: those act as root on every host, so an operator applies them, and a runner host its own.
 The stack playbook is no playbook of a layer: it acts as the deploy user on one host, which is why CI runs it, under the trade-off of § 3.
-Ansible skips `command` tasks in check mode, so the registry login and the stack playbook's pull, migrate and up only show in the real run.
+A dry run shows neither the registry login nor the stack playbook's pull, migrate and up.
 The opt-in roles of the baseline (`hostname`, `netbird`, `alloy`) run where the inventory sets `<role>_enabled`, and `mail` where `mail_smtp` is set.
 The shipped playbook therefore lists them unconditionally and the tenant decides per group or host.
 

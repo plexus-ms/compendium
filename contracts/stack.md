@@ -162,12 +162,12 @@ Software the tenant does not build fits without a second mechanism: its stack li
 > - `PLX-Stack/EnvFileLoad`: The stack's compose file MUST load both files via `env_file`, `.env.secret` marked optional.
 > - `PLX-Stack/NoCommittedSecrets`: The stack's source repo MUST NOT hold the value of a secret, and MUST NOT track a `.env` or a `.env.secret`.
 > - `PLX-Stack/ReservedPrefix`: The stack MUST NOT define keys of its own under the prefix `PLEXUS_`, which is reserved for the bindings the platform and the deployer provide.
-> - `PLX-Stack/EnvironmentFile`: Every environment of a stack MUST be one file in the stack's directory, named after the environment, `<environment>.yaml`, with a name of lowercase letters alone, and the stack's directory MUST NOT hold a file `<name>.yml`; the file MUST set `host`, the address of the environment's host, MUST set no keys but `host`, `hostname`, the public name the proxy serves, `env`, a map of names to strings, and `secrets`, a map of names to `op://` pointers, MUST NOT list a name under both `env` and `secrets`, and MUST NOT list a variable of the table below under either.
+> - `PLX-Stack/EnvironmentFile`: Every environment of a stack MUST be one file in the stack's directory, named after the environment, `<environment>.yaml`, with a name of lowercase letters alone, and the stack's directory MUST NOT hold a file `<name>.yml`; the file MUST set `host`, the SSH destination of the environment's host, an address with an optional `user@` before it and an optional `:port` after it, MUST set no keys but `host`, `hostname`, the public name the proxy serves, `env`, a map of names to strings, and `secrets`, a map of names to `op://` pointers, MUST NOT list a name under both `env` and `secrets`, and MUST NOT list a variable of the table below under either.
 > - `PLX-Stack/EnvironmentParity`: The environment files of a stack MUST all list the same names under `env`, and the same names under `secrets`.
 > - `PLX-Stack/EnvironmentCoverage`: Every variable the stack's compose file interpolates, but for the variables of the table below, MUST be listed under `env` of its environment files, and a secret MUST reach a container through `env_file` alone, never by interpolation.
 
 `plx doctor` checks `PLX-Stack/EnvFileLoad` on the service that publishes the loopback port and on every service that runs the image of one of the stack's apps, and of `PLX-Stack/NoCommittedSecrets` that the repo tracks no `.env` and no `.env.secret`.
-It checks `PLX-Stack/EnvironmentFile` but for whether `host` is an address, refusing a number or a boolean under `env` with the advice to quote it, and checks `PLX-Stack/EnvironmentParity`.
+It checks `PLX-Stack/EnvironmentFile`, of `host` its form and not that the host answers, refusing a number or a boolean under `env` with the advice to quote it, and checks `PLX-Stack/EnvironmentParity`.
 It checks of `PLX-Stack/EnvironmentCoverage` that every variable interpolated in a value of the compose file is listed under `env` of every environment file; it reads no key of the compose file, and not how a secret reaches a container.
 
 The seam is "the deployer hands the stack an environment", and the environment is a file beside the stack.
@@ -184,7 +184,9 @@ secrets:
   DATABASE_PASSWORD: op://acme/shop/production/database-password
 ```
 
-`host` is an address, not a name from an inventory, so that a deploy reads only its own repo ([§ 6 PLX-Delivery](../approaches/delivery.md)).
+`host` is an SSH destination, not a name from an inventory, so that a deploy reads only its own repo ([§ 6 PLX-Delivery](../approaches/delivery.md)).
+It is an address, optionally with `user@` in front and `:port` behind, as in `deploy@192.0.2.10:2222`, and an IPv6 address is in brackets when a port follows.
+Without a user the deploy connects as the deploy user the platform's playbook creates, and without a port on port 22.
 `hostname` is optional: an environment without one gets no loopback port and no route, which suits a stack that serves nothing over HTTP (§ 4).
 Values in git are deliberate: every fact of an environment but a secret's value is diffed, greppable, and versioned with the code it configures, and readable when the vault is not.
 Sensitivity is the one property that forces a value out of git, and the vault holds only what git cannot, which the file points at.
@@ -224,7 +226,7 @@ A service that takes it is re-created by every deploy, since its configuration c
 > - `PLX-Stack/HostnamePort`: The environment files of a stack MUST all set `hostname` or all leave it out.
 
 `plx doctor` checks of `PLX-Stack/SinglePort` that a stack whose environments have a `hostname` binds `PLEXUS_LOOPBACK_PORT` in exactly one port mapping, a stack whose environments have none binds it in none, and a stack without environment files binds it in exactly one, not that the service speaks plain HTTP.
-It checks `PLX-Stack/LoopbackPort`, and of `PLX-Stack/HostnamePort` that no environment of a stack that binds `PLEXUS_LOOPBACK_PORT` leaves `hostname` out and none of a stack that binds it nowhere sets it.
+It checks `PLX-Stack/LoopbackPort` and `PLX-Stack/HostnamePort`.
 
 An environment has one hostname and one loopback port, published by whichever service the compose file binds to `PLEXUS_LOOPBACK_PORT`.
 A stack that serves nothing over HTTP, a worker or software that only talks outward, binds no port, and its environments name no hostname.
@@ -277,7 +279,7 @@ Neither the directory nor the project name carries the tenant's slug, since two 
 The platform prepares a host for any stack and knows none: what it owes a stack is the same for every stack, and it reads no environment ([§ 3 PLX-Platform](../approaches/platform.md)).
 Everything on the host that belongs to one environment the stack playbook writes, as the deploy user, from the environment's file and the rendered compose file.
 
-The directory holds `compose.yaml`, which `plx deploy` renders from the stack's source repo; `.env`, written from the file's `env` with the bindings of § 3; `.env.secret`, resolved from the tenant's vault where the environment has secrets ([PLX-Secrets](../approaches/secrets.md)); and the previous copy of each.
+The directory holds `compose.yaml`, which `plx deploy` renders from the stack's source repo; `.env`, written from the file's `env` with `COMPOSE_PROJECT_NAME` and, where the environment has a `hostname`, `PLEXUS_LOOPBACK_PORT`; `.env.secret`, resolved from the tenant's vault where the environment has secrets ([PLX-Secrets](../approaches/secrets.md)); and the previous copy of each.
 The stack playbook writes all of them, so each file has one writer.
 The stack's directory in the repo and the environment's directory on the host meet there: the repo brings the run shape and the environment, the deploy resolves the secrets and allocates the port, and compose joins them by reading the directory.
 Nothing on a host keeps state about stacks outside the directories under `/opt/stacks` and the route fragments: the directories are the host's memory of its environments.

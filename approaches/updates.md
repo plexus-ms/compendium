@@ -166,7 +166,8 @@ While any of them fails, the run's summary says so and the run fails.
 A later run that finds the branch with no pull request opens it.
 The pull is made by the `plx` the repo pins, the one of the version it rests on, so a change to the pull itself reaches a repo one pull late.
 The verb decides before it touches anything, from the compendium's releases: their numbers give each version's step, and their dates are what the interval is measured against.
-It works in a worktree of the branch the version lands on (`develop` in an app repo, `main` in an operations or package repo), so a checkout run by hand stays as it was; its header in `tooling` states the steps.
+It works in a worktree of the branch the version lands on, the default branch the origin names, asked of the origin on every run and never read from the checkout's own record, so a checkout run by hand stays as it was.
+A repo without an origin, whose origin cannot be reached or whose origin names no existing default branch is skipped with the reason, and the run fails; the header of the verb in `tooling` states the steps.
 A run that takes a version names its reason in the pull request, so a reviewer knows why this one arrived.
 `plx update --recursive` runs the same verb, under the same rule, in every generated repo under a directory, for an operator with many repos checked out side by side; it reads the versions and checks the login once for all of them.
 
@@ -187,7 +188,7 @@ pnpm saves an exact version only when it is given no range, so Biome is born at 
 A template line adjacent to a line the update bot moves conflicts on every version that changes it, whatever its own value, since git refuses touching hunks.
 A line rewritten with every version (the `plx` pin) is therefore kept between comment lines the bot never touches, and a manifest's dependency map is never such a place.
 A line a consumer edits is the same as one the bot moves, and the answer is hygiene in the files consumers edit: `mise.toml`, `pnpm-workspace.yaml`, the manifests, the Dockerfile and the operations repo's inventory.
-There the templates keep comments and rationale, prose without semantic consequence, away from the lines a consumer or its update bot changes: the versions, digests, catalog ranges, app records, and lists such as the admins and the hosts.
+There the templates keep comments and rationale, prose without semantic consequence, away from the lines a consumer or its update bot changes: the versions, digests, catalog ranges, and lists such as the admins and the hosts.
 A version moves no blank line beside those lines either.
 Such prose changes with no change in behaviour, yet every consumer that edited next to it meets the change as a conflict.
 The reason for a line lives in the module that asks for it, where rewording it costs no consumer anything.
@@ -199,7 +200,10 @@ Every template's marker is one of them.
 Its body is the repo's or the app's own prose (§ 1.4 PLX), so an update that rendered it again would conflict with what was written there, and its frontmatter is `plx`'s to write, key by key.
 The app template's source, the root layout, the page and the `/healthz` route, is another.
 The author rewrites it at once, and an update that rendered it again would fight the author's app, or add a root layout or page to an app whose route groups hold their own.
-The suite template's spec and its `run.ts`, where the app says what its run needs ([§ 3 PLX-JS](js.md)), are the last: the author's from their birth, as the generated `setup.ts` beside them is the template's and is merged.
+The suite template's spec and its `run.ts`, where the app says what its run needs ([§ 3 PLX-JS](js.md)), are another: the author's from their birth, as the generated `setup.ts` beside them is the template's and is merged.
+
+A few born-once files are **birth-only**: written when the unit is born and by no update after, even to a unit that lacks them.
+A stack's environment files, `production.yaml` and `staging.yaml`, are such: a stack's hosts, hostnames and values are its own, and a stack that has no file for an environment has no deployment there, so an update that added one would add a deployment nobody asked for.
 
 A marker's answers and its `templates` are edited by hand, and the procedure is edit, `plx apply`, commit.
 `plx apply` renders each unit whose marker changed since `HEAD`, the old side from the marker as `HEAD` has it and the new side from the working tree, both with the templates of the version the repo is on, and merges the difference into the working tree; it writes the defaults of questions that became applicable into the markers, removes no key, and commits nothing.
@@ -222,7 +226,7 @@ What `plx update` adds is reading the markers, fetching each version's templates
 ## Maintaining
 
 The templates, `repo-turbo`, `app-nextjs`, `e2e-playwright`, `repo-operations` and `updates` under `templates/` of `tooling`, carry the Plexus version like the rest of the tooling (§ 1.5 PLX): the standard defers the concrete toolchain arrangement to them, so they are arrangement authorities, not conveniences.
-Each is a directory: a manifest, `template.yml`, declaring its questions, the answers it reads from another template, its born-once files and its birth commands, and below `files/` the files it renders.
+Each is a directory: a manifest, `template.yml`, declaring its questions, the answers it reads from another template, its born-once and birth-only files and its birth commands, and below `files/` the files it renders.
 `tooling/templates/updates` ships `plx-update.yml` and `renovate.json`; `plexus-ms/libraries` is generated from `repo-turbo` (answer `publishes_packages`) with `updates` beside it and takes its arrangement like a tenant's web repo.
 `tooling` ships `plx new`, `plx apply`, `plx update` and `plx changeset`, the engine `plx-template`, and the shared Renovate preset under `renovate/`.
 

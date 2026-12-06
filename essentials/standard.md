@@ -58,7 +58,7 @@ Tenants usually build and ship software:
   "App" always means software the tenant builds, and an app belongs to one stack.
 - **Stack** — one compose file of zero or more apps and other services, and the unit of deployment ([PLX-Stack](../contracts/stack.md)).
   Software the tenant does not build is a stack with zero apps, which pins the images someone else builds.
-- **Environment** — one stack on one host with its full configuration, which is the stack's record in the operations repo ([PLX-Environment](../contracts/environment.md)).
+- **Environment** — one stack on one host with its full configuration, held in a file beside the stack's compose file ([§ 3 PLX-Stack](../contracts/stack.md)).
   Its name, such as `production` or `staging`, is one lowercase word without `-`; a stack and its host treat every environment alike, and no name is special to them.
   Which branch deploys to which environment is said in [§ 3 PLX-Delivery](../approaches/delivery.md).
 - **Verb** — a stateless, hand-runnable procedure that does one operational thing, authored portably.
@@ -71,7 +71,7 @@ IT operations is a layered concern. We are adopting the commonly used language o
 - **App/Software layer** — on top of the platform layer, the software a tenant provides as a service and the data it holds.
   These are the stacks of a tenant's repos, of the apps the tenant builds and of the software it runs without building, each stack meeting the stack contract ([PLX-Stack](../contracts/stack.md)) and each app the app contract ([PLX-App](../contracts/app.md)).
   It is the equivalent of a tenant being its own SaaS provider, and it is the dev side: everything from the domain core up to the seam where the platform provides the surroundings.
-- **Platform layer** — what makes any existing production host run a tenant's stacks and provide them as a service: the host baseline, the container engine and proxy, ingress, environment and secrets delivery, applied by the operations repo's playbooks ([PLX-Platform](../approaches/platform.md)).
+- **Platform layer** — what makes any existing production host run a tenant's stacks and provide them as a service: the host baseline, the container engine and proxy, applied by the operations repo's playbooks to prepare a host for any stack, and ingress, environment and secrets delivery, which the stack playbook applies per environment as it deploys ([PLX-Platform](../approaches/platform.md)).
   It is the equivalent of a tenant being its own PaaS provider, running the layer between the infrastructure below and the stacks above.
 - **Infrastructure layer** — underneath the platform layer, this is what makes a tenant's hosts exist, reachable, and restorable.
   The hosts are bought from a provider as IaaS (virtualized cloud instances etc.), or built by the tenant on bare metal of its own (on-premises or bare metal rented from a provider, [PLX-Infrastructure](../approaches/infrastructure.md)).
@@ -262,7 +262,7 @@ The templates in `tooling`, from which `plx new` generates a unit and by which `
 - `repo-turbo`, a tenant app repo: a Turborepo monorepo with `apps/` consuming the packages, or with `publishes_packages` a package repo.
 - `app-nextjs`, a Next.js app inside an app repo: contract-verb scripts and its Dockerfile, and no compose file: its services are in the stack that names its image.
 - `repo-operations`, a tenant's operations repo: a thin playbook mounting the platform layer's collection and, on request, one mounting the infrastructure layer's, the Terraform root `ci/` with its task `ci-hosts` for a tenant whose CI runs on runner hosts of its own, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, and the workflow that deploys the stacks of the software the tenant runs without building it, which a person creates from the template `stack`.
-- `stack`, a stack inside a repo: its compose file and marker, generated once when `plx new` creates it and never re-synced.
+- `stack`, a stack inside a repo: its compose file, its marker and a file each for the environments `production` and `staging`, generated once when `plx new` creates it and never re-synced.
 - `e2e-playwright`, an app's end-to-end suite inside an app repo: a workspace package at `e2e/<app>` that starts the app's build output and runs its specs with Playwright ([§ 3 PLX-JS](../approaches/js.md)).
 - `updates`, beside either repo template: the update bot's configuration and the workflow that runs `plx update` ([PLX-Updates](../approaches/updates.md)).
 
@@ -381,7 +381,7 @@ More approaches to identity and access may follow in the future.
 
 Every module that needs a secret assumes one secrets vault per tenant, as the tenant is the trust boundary.
 
-Today the standard assumes an external secrets service, with 1Password as a suggested default, reachable by a CLI that resolves `op://`-style pointers; [PLX-Secrets](../approaches/secrets.md) is how the platform consumes it.
+Today the standard assumes an external secrets service, with 1Password as a suggested default, reachable by a CLI that resolves `op://`-style pointers; [PLX-Secrets](../approaches/secrets.md) is how the platform and the deploy consume it.
 
 More approaches to secrets management and more services may follow in the future.
 
@@ -389,7 +389,7 @@ More approaches to secrets management and more services may follow in the future
 
 Not covered yet.
 
-A public host is deployment substance bound to a stack's environment in the tenant's inventory ([PLX-Ingress](../approaches/ingress.md)); how the DNS zone itself is held, delegated, and changed is still to be decided.
+A hostname is deployment substance, named in an environment's file and routed by the proxy of the environment's host ([PLX-Ingress](../approaches/ingress.md)); how the DNS zone itself is held, delegated, and changed is still to be decided.
 
 Approaches on DNS and domain management with a focus on bringing DNS state into Git and managing it IaC-style will follow in the future.
 
@@ -496,8 +496,9 @@ More approaches to background jobs and centralized orchestration may follow in t
 
 What a stack and the host the platform prepared owe each other.
 A stack is one compose file of zero or more apps and other services, at `stack/compose.yaml` in a repo with one stack or `stacks/<stack>/compose.yaml` in a repo with several, with a marker naming its profile, and it is the unit of deployment.
-Its compose file names each app's image with one shared tag, loads the environment from two files, publishes one HTTP port on loopback, and declares the healthchecks the deploy waits for.
-Each environment of a stack lives in `/opt/stacks/<stack>-<environment>/` on its host, where the platform writes its environment and the deploy places the compose file with every app's image pinned by digest.
+Its compose file names each app's image with one shared tag, loads the environment from two files, publishes at most one HTTP port on loopback, and declares the healthchecks the deploy waits for.
+Each environment of a stack is a file beside its compose file, naming its host, its hostname, its values and pointers to its secrets.
+It lives in `/opt/stacks/<stack>-<environment>/` on a host the platform prepared for any stack, where the deploy writes the environment's files, its port and its route, and the compose file with every app's image pinned by digest.
 [PLX-Stack](../contracts/stack.md).
 
 
@@ -511,9 +512,9 @@ One module covers the span, [PLX-Delivery](../approaches/delivery.md); the subse
 `main`→prod, `develop`→staging, an app's image keyed by SHA, hotfixes back-merge immediately, no changesets in app repos.
 [§ 3 PLX-Delivery](../approaches/delivery.md).
 
-Deferred: whether an app repo's branch names must match the environment names of its records ([PLX-Environment](../contracts/environment.md)), so that a branch and its environment have one name.
+Deferred: whether an app repo's branch names must match the names of its environment files ([§ 3 PLX-Stack](../contracts/stack.md)), so that a branch and its environment have one name.
 Until then the deploy verb maps `main` to `production` and `develop` to `staging`, in one place.
-Revisited when a second tenant runs the environment record, which is also when PLX-Environment is promoted.
+Revisited when a second tenant runs environment files.
 
 ### § 6.2 Deployment and promotion
 
@@ -533,7 +534,8 @@ Where the jobs run, the forge's runners or slots on runner hosts of the tenant's
 
 ### § 6.4 Deploy semantics
 
-`plx deploy` renders each stack's compose file with every app's image pinned by digest and hands it to the stack playbook, which writes it into the environment's directory on the host, pulls, migrates, brings the stack up, waits for every healthcheck, restores the previous compose file on failure, and stores nothing.
+`plx deploy` renders each stack's compose file with every app's image pinned by digest and hands it with the environment's file to the stack playbook, which writes the environment's files, its port and its route and the compose file into the environment's directory on the host, pulls, migrates, brings the stack up, waits for every healthcheck, restores the previous files on failure, and stores nothing.
+A deploy reads only its own repo.
 Nothing starts an image before its staging deploy, so the deploy's healthcheck and rollback are the image's first check.
 [§ 6 PLX-Delivery](../approaches/delivery.md), prose, since the tooling does it, with the fence around the verb; what the deployer owes a stack is [§§ 6 and 7 PLX-Stack](../contracts/stack.md).
 
@@ -593,12 +595,12 @@ Packages and system activity record, personal admins, unattended security upgrad
 
 ### § 7.3 Ingress
 
-The proxy's routes are rendered from the stack record, public host to loopback port; the proxy is the substitutable piece, and it refuses `/healthz` from outside for every stack.
+Each environment's route is a fragment the stack playbook writes, its hostname to its loopback port, and a hostname belongs to one environment; the proxy is the substitutable piece, and it refuses `/healthz` from outside for every route.
 [PLX-Ingress](../approaches/ingress.md).
 
 ### § 7.4 Environment and secrets delivery
 
-Git holds `op://` pointers, the platform playbook resolves them into `.env.secret` on the host and re-creates the containers whose environment changed; the deploy verb never touches a secret.
+Git holds `op://` pointers in each environment's file, and the deployer resolves them where it runs into `.env.secret` on the host; the deploy key and the vault token are repository secrets, with the trade-offs that module states.
 [PLX-Secrets](../approaches/secrets.md).
 
 ### § 7.5 Scheduling
@@ -611,12 +613,12 @@ A [note](../approaches/scheduling.md) until the mechanism ships.
 Unattended security upgrades on, every other host change a supervised act, until patch drift is visible enough for an honest policy.
 A [note](../approaches/host-lifecycle.md) until a policy exists that a role enforces.
 
-### § 7.7 Stack record and lifecycle
+### § 7.7 Environments and the prepared host
 
-One inventory record per stack and environment binds the stack's name, source repo, host, loopback port, and values.
-The platform playbook lays out the environment's directory, `/opt/stacks/<stack>-<environment>/`, writes `.env` from the record, and pulls and starts what the stack playbook has placed; the stack playbook ships in the same collection, and the deployer runs it.
-[§ 3 PLX-Platform](../approaches/platform.md).
-The record is also what a deploy reads to find its target, which makes it a contract between the deployer and the platform: [PLX-Environment](../contracts/environment.md), at candidate maturity.
+An environment is a file beside its stack naming its host, its hostname, its values and its secret pointers ([§ 3 PLX-Stack](../contracts/stack.md)), and a deploy reads it from its own repo.
+The platform playbook prepares a host for any stack and knows none: the deploy user, `/opt/stacks`, a directory of route fragments, and one rule that reloads the proxy.
+The stack playbook lays out the environment's directory, `/opt/stacks/<stack>-<environment>/`, allocates its loopback port on the host, writes its files and its route, and deploys it; it ships in the same collection, and the deployer runs it.
+[§ 3 PLX-Platform](../approaches/platform.md), which also states what a deploy key can do on its host.
 
 
 ## § 8 Infrastructure

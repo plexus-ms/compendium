@@ -203,7 +203,7 @@ The author rewrites it at once, and an update that rendered it again would fight
 The suite template's spec and its `run.ts`, where the app says what its run needs ([§ 3 PLX-JS](js.md)), are another: the author's from their birth, as the generated `setup.ts` beside them is the template's and is merged.
 
 A few born-once files are **birth-only**: written when the unit is born and by no update after, even to a unit that lacks them.
-A stack's environment files, `production.yaml` and `staging.yaml`, are such: a stack's hosts, hostnames and values are its own, and a stack that has no file for an environment has no deployment there, so an update that added one would add a deployment nobody asked for.
+A stack's environment files, one for each environment the repo declares at the stack's birth, are such: a stack's hosts, hostnames and values are its own, and a stack that has no file for an environment has no deployment there, so an update that added one would add a deployment nobody asked for, and the same holds for an environment declared after the stack was born ([§ 3 PLX-Stack](../contracts/stack.md)).
 
 A marker's answers and its `templates` are edited by hand, and the procedure is edit, `plx apply`, commit.
 `plx apply` renders each unit whose marker changed since `HEAD`, the old side from the marker as `HEAD` has it and the new side from the working tree, both with the templates of the version the repo is on, and merges the difference into the working tree; it writes the defaults of questions that became applicable into the markers, removes no key, and commits nothing.
@@ -226,7 +226,7 @@ What `plx update` adds is reading the markers, fetching each version's templates
 ## Maintaining
 
 The templates, `repo-turbo`, `app-nextjs`, `e2e-playwright`, `repo-operations` and `updates` under `templates/` of `tooling`, carry the Plexus version like the rest of the tooling (§ 1.5 PLX): the standard defers the concrete toolchain arrangement to them, so they are arrangement authorities, not conveniences.
-Each is a directory: a manifest, `template.yml`, declaring its questions, the answers it reads from another template, its born-once and birth-only files and its birth commands, and below `files/` the files it renders.
+Each is a directory: a manifest, `template.yml`, declaring its questions, the answers it reads from another template, its born-once and birth-only files, the files it renders once for each item of a list (`each`), as the stack's environment files, and its birth commands, and below `files/` the files it renders.
 `tooling/templates/updates` ships `plx-update.yml` and `renovate.json`; `plexus-ms/libraries` is generated from `repo-turbo` (answer `publishes_packages`) with `updates` beside it and takes its arrangement like a tenant's web repo.
 `tooling` ships `plx new`, `plx apply`, `plx update` and `plx changeset`, the engine `plx-template`, and the shared Renovate preset under `renovate/`.
 

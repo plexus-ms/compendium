@@ -52,11 +52,11 @@ The job `deploy` runs nothing of the repo's code, on a `delivery` slot: it insta
 It is never cancelled, since a deploy cut off between migrate and up would strand the host; it is queued, at most one running and the newest waiting, per branch.
 
 `plx-ci setup` is the one step that prepares a job, of a kind it is told: `repo`, told with `--publishes` what the repo's `publish` puts into a registry (`images`, `npm`, `github` or `nothing`), `deploy`, `changeset`, `update`, and the promotion of an environment (§ 3).
-It accepts a job `deploy` only on a declared `env/<name>`.
+It accepts a job `deploy`, and the job `repo` that publishes images in `on_push`, only on a declared `env/<name>`.
 It does the logins to the forge's registries, finds the caches, joins the overlay on a forge runner, mints the token of the tenant's GitHub App for the jobs that need one, for the one repo and the permissions they need, and hands a later step the secrets it needs (§ 8); its header in `tooling` states its steps.
 Actions of third parties appear where a step needs one, the checkout, mise, the upload of a failed suite's results and a package repo's `changesets/action`, each pinned by the template to a commit.
 
-**An app repo** carries three workflows, which `repo-turbo` renders, and one more for each environment that promotes itself (§ 3).
+**An app repo** carries `on_commit` and `on_pr`, which `repo-turbo` renders, `on_push` where it declares an environment, and one more workflow for each environment that promotes itself (§ 3).
 Their triggers are rendered from the environments the repo declares, each branch `env/<name>` listed by its name.
 
 | Workflow | Started by | The job `repo` runs | Then |
@@ -69,8 +69,8 @@ Their triggers are rendered from the environments the repo declares, each branch
 Where a suite fails, the job keeps the suites' `test-results/` as an artifact of the run for five days, readable by whoever can read the repository.
 
 `on_commit` runs `test` on a branch before a pull request exists, so that a failing check or test is known early and nothing is built for work in progress; where the developer's machine writes the shared cache, a push whose hook ran the same `test` costs the job a replay (§ 8).
-`on_commit` and `on_pr` start no run for a change to nothing but Markdown, and the next run that does start loses nothing, since the hashes see past it.
-A newer push to the same ref cancels a running job `repo`, `publish` included, in all three workflows, since nobody waits for the older commit's verdict.
+`on_commit` runs on a push to any branch but an environment's, whatever files it changes, so that every such push has a run of its head commit, which is what an auto-promotion from that branch follows; `on_pr` starts no run for a change to nothing but Markdown, and the next run that does start loses nothing, since the hashes see past it.
+A newer push to the same ref cancels a running job `repo`, `publish` included, in each of them, since nobody waits for the older commit's verdict.
 
 **A package repo**, `repo-turbo` with `publishes_packages`, carries `on_pr` and `on_push`, and no `on_commit`, since its `main` admits nothing but pull requests.
 `on_pr` runs the job `repo` through `test`, and the jobs of § 5 beside it.
@@ -117,8 +117,9 @@ The declaration is the one place that orders the environments: `staging` and `pr
 Every environment file of the repo's stacks names a declared environment, and every declared environment has a file in at least one stack (`PLX-Stack/FileNamesDeclared`, `PLX-Stack/DeclaredHasFile`).
 Which host an environment *is*, which hostname, which values, is its file beside each stack ([§ 3 PLX-Stack](../contracts/stack.md)), one file per stack and environment, so a deploy reads only its own repo.
 A stack without a file for an environment has no deployment there, and a push to that environment's branch publishes its apps' images and deploys nothing of it.
+A repo that declares no environment has no pipeline of images and no deploy workflow, and `plx deploy` refuses it.
 Two environments may share a VM or take one each, since both sit inside one tenant's trust domain and [PLX-Tenancy](../contracts/tenancy.md) partitions tenants, not environments.
-The workflows are rendered from the declaration, so an edit of it is followed by `plx apply` (§ 1.4 PLX).
+The workflows are rendered from the declaration, so an edit of it is followed by `plx apply` (§ 1.4 PLX); an invalid declaration renders as none, which removes the pipeline's workflows, and `plx doctor` reports it.
 
 **Environment branches.**
 Each declared environment has its branch, `env/<name>`, which comes into being with the first promotion to it.
@@ -129,15 +130,20 @@ An emergency is handled by a person with plain git and is no feature of any tool
 
 **Promotion.**
 Promoting an environment moves its branch to where its declared source is.
-`plx promote <name>` fetches, then fast-forwards `env/<name>` on the forge to the head of `main` or of `env/<source>`, and creates the branch where it does not exist yet.
-It takes no other argument and has no override, and it refuses a name the repo does not declare and a move that is no fast-forward.
+`plx promote <name>` fetches, then fast-forwards `env/<name>` on the forge to the head of `main` or of `env/<source>` as the remote has it, and creates the branch where it does not exist yet.
+It takes no other argument and has no override, and it refuses a name the repo does not declare, a move that is no fast-forward, and a shallow clone whose history cannot tell.
+Its push, like `plx release`'s, runs no pre-push hook of the repo.
 It refuses as well when the branch of its source does not exist yet, and says to promote the source first; until then an auto-promotion has nothing to follow.
 Where the branch already stands at its source, it moves nothing and says so.
 What it makes is one push, which git itself refuses when it is no fast-forward, so a person without the tool promotes `staging` of the example with `git fetch origin` and `git push origin origin/main:refs/heads/env/staging`.
 An environment with `auto_promote: true` is promoted by a workflow the template renders for it, after every green run on the branch it promotes from: the run of `test` on `main` (§ 2), or the pipeline's run, through its deploy, on `env/<source>`.
 The meaning is the same for every source, and so is the push, which fails and moves nothing where the branch cannot fast-forward.
-A push to `main` that starts no run, such as one that changes nothing but Markdown (§ 2), promotes nothing until the next run that does.
-The promoting push is made with the token of the tenant's GitHub App (§ 8), so that it starts the pipeline on `env/<name>`: a push with a workflow's own token starts no workflow.
+The promotion's job ends without promoting where the head of the source is no longer the commit of the run it follows, since the run of that newer commit promotes it; `plx promote` by hand promotes the head of the source.
+A branch the job promotes therefore receives the commit whose run on its source was green, save for the window between the job's comparison and its push, in which a newer push to the source is promoted as well.
+Where the job does not promote, it says so on the run.
+The job's one condition is the followed run's outcome, not a name.
+The promoting push is made with the token of the tenant's GitHub App (§ 8), so that it starts the pipeline on `env/<name>`: a push with a workflow's own token starts no workflow; the job's checkout takes the whole history, from which `plx promote` tells a fast-forward.
+The forge runs a promotion workflow from the default branch's copy alone, so a repo whose default branch is not `main` has none (`PLX-Delivery/DefaultBranch`).
 
 The model: **the unit of deployment is the stack; the unit of promotion is the repo.**
 Publishing acts per app and deploying per stack, both on content: a push to `env/<name>` builds exactly the apps whose inputs, their own directory plus every workspace package they depend on, changed (§ 4), deploys every stack of the repo that has a file for `<name>`, and restarts only the services whose image or configuration changed (§ 6).
@@ -249,8 +255,7 @@ On failure it restores the files it replaced together and brings the stack up ag
 The header of the stack playbook in `tooling` states its steps.
 
 A failure before `up`, a pull or a migrate, leaves the running containers as they were, so the previous deployment keeps serving; the failing job is the alert.
-Because every app's image is pinned by digest, an image that did not change yields a line of the file that did not change, and Compose decides per container what to re-create.
-A promotion therefore restarts only the services whose image or configuration changed, and the operations repo's deploy of every stack on every push restarts only what changed.
+Since every app's image is pinned by digest, a promotion restarts only the services whose image or configuration changed, and so does the operations repo's deploy of every stack on every push.
 
 The deploy reads everything from git (the compose file and the environment's file), from the vault (the secrets) and from the host (`docker ps` is runtime truth) and stores nothing.
 "Which release is live" is the running container's image, queryable from reality, which carries the repo's version and the commit it was built from (§ 9), and equally the digest pinned in the compose file the host serves from.
@@ -265,7 +270,7 @@ The alert is deliberately minimal: hand-run, it is the deploy's nonzero exit and
 A richer channel is an observability concern (§ 12.4 PLX).
 
 Rollback's limit: it re-ups the previous images; it never reverses a migration.
-By the time a healthcheck fails, `migrate` has already run, and the old code comes back up against the new schema.
+Where the compose file changed, `migrate` has already run by the time a healthcheck fails, and the old code comes back up against the new schema.
 That is sound only because the stateful profile makes it sound: every migration is backward-compatible with the release the environment currently runs (`PLX-Stack/Stateful/ExpandContract`).
 For the rare deploy that deliberately breaks that discipline, reverting is a restore from backup, not a re-up.
 
@@ -286,7 +291,7 @@ The exit code decides: one stack's failure stops no other's deploy and fails the
 A signal to `plx deploy` stops every playbook run, reports the stacks it stopped as interrupted and ends non-zero, and a playbook run that takes more than an hour is stopped and fails.
 Arguments after `--` reach every playbook run, and what the playbook refuses is in its header.
 Two deploys of one environment at once are not supported and can both fail, so whoever deploys by hand keeps clear of the pipeline's run.
-Hand-run, it is `plx deploy --environment <name>` in any repo's checkout, and the person needs `ansible-playbook`, the collection, ssh access to the host as the deploy user, a session of the vault's CLI where the environment has secrets, and Docker with buildx logged in to the registry where a stack with a file for the environment runs an app of the repo, all only where some stack has one.
+Hand-run, it is `plx deploy --environment <name>` in any repo's checkout, which refuses a name the repo does not declare, and the person needs `ansible-playbook`, the collection, ssh access to the host as the deploy user, a session of the vault's CLI where the environment has secrets, and Docker with buildx logged in to the registry where a stack with a file for the environment runs an app of the repo, all only where some stack has one.
 `plx -n deploy …` reads everything, the digests among them, and runs each stack's playbook with `--check --diff`: it reaches the host, changes nothing there, and keeps the rendered files in a temporary directory it names, and the `ansible-playbook` command it prints, without `--check --diff`, is the deploy, which is what makes a forge-less deploy possible, with or without the tool.
 The deploy host is substance: the `host` of the environment's file ([§ 3 PLX-Stack](../contracts/stack.md)).
 It is reached over the tenant's overlay network or a public forward, whichever the tenant's platform provides (§ 8).
@@ -301,7 +306,7 @@ A failed deploy parks promotion, and recovery is named, not improvised.
 After the rollback and alert (§ 6), the environment's branch is ahead of what actually runs, until a deploy of the branch goes through.
 Closing the gap is the operator's move, using mechanisms that already exist: re-run the failed job (same SHA, same artifact) once the cause is fixed, invoke the hand-runnable deploy verb directly, or promote a fix, whose deploy deploys every stack of the repo again (§ 6).
 A red run on an environment's branch, its deploy above all, directly falsifies that the branch is ready for the environments that promote from it, hence the promotion freeze.
-An environment that promotes itself is promoted only after a green run on its source (§ 3), but to the head of the source when its workflow pushes, which a later push may have moved past the commit that ran green, so the freeze holds for the commit that ran and not always for the one pushed.
+An environment that promotes itself is promoted only after a green run on its source, and to the commit that ran but for a short window (§ 3), so the freeze is kept for it without a person's act; a hand-run promotion is the person's to keep it for.
 
 
 ## § 8 Where the jobs run
@@ -433,9 +438,10 @@ The version of a commit is the highest semver among the tags reachable from it, 
 A commit after a tag carries that tag's version, so a version names its release and every commit after it until the next.
 A package a repo publishes keeps its own semver, by changesets, in its `package.json` (§ 5).
 
-**Releasing** is `plx release [major|minor|patch]`, `minor` where no step is given.
+**Releasing** is `plx release [major|minor|patch]`, `minor` where no step is given, run by someone logged in to `gh`.
 It fetches, computes the next version from the version of `origin/main`, tags `origin/main` with it, pushes the tag, and creates a release on the forge that lists the subjects of the commits since the previous tag.
-It moves no branch and touches no file; the first release of a repo without tags is `0.1.0`.
+It moves no branch and touches no file, and its tag is lightweight; the first release of a repo without tags is `0.1.0`.
+It refuses where `origin/main` holds no commit since the previous version, and a run that failed after pushing the tag is finished by running it again while `origin/main` still stands at the tag, and cuts the next version otherwise.
 The release is an ordinary one, which can be edited, and not immutable like the releases that lock the Plexus version's tags (§ 1.6 PLX); immutable releases of a repo's own versions are a deferred decision (§ 6.11 PLX).
 
 Releasing and promoting are separate acts.
@@ -448,7 +454,7 @@ To release and ship, a person runs `plx release`, then promotes each environment
 The pipeline bakes into every app's image the three variables `PLX-App/ImageVariables` names, the build commit and the build hash when the image is first made from a build output, and the version each time it makes the image for a version.
 None of the three is an input of the Turbo build, so none causes a rebuild: a new version or a new commit changes no build hash.
 An image is looked up by the hash of its build and its version (§ 4): where the build hash has an image under another version, the new image is made from it by adding the version, without building its content again, and it keeps the build commit and the build hash it was first made with.
-The pipeline's checkout on `env/<name>` fetches the tags and the whole history, so that the version it computes is the commit's.
+The pipeline's checkout on `env/<name>` fetches the tags and the whole history, so that the version it computes is the commit's, and the image step refuses a shallow clone, which cannot tell it, instead of answering `0.0.0`.
 No step of the pipeline treats one environment differently from another for versions: the version is the commit's, wherever it runs.
 A deploy that first sees a new tag therefore gives every app a new image, and restarts every service that runs one (§ 6).
 The deploy delivers no version and no commit to a container (§ 6), so what an app knows of them is its image's ([§ 10 PLX-App](../contracts/app.md)).

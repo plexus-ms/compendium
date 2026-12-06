@@ -25,7 +25,7 @@ Each fragment has one writer, the deploy of its environment, so no deploy touche
 
 The stack playbook refuses an environment whose hostname the route of another directory already serves, and it claims the hostname under the lock it takes for the port ([§ 3 PLX-Platform](platform.md)).
 An environment has its hostname to itself, so no path prefix routes two stacks under one name, and a stack is served from the root of its hostname.
-A fragment the proxy refuses fails its reload, and every later reload on the host, while the proxy goes on serving what it served; the stack playbook puts the previous fragment back, and the platform playbook reports the host.
+A fragment the proxy refuses fails its reload while the proxy goes on serving what it served, and the stack playbook puts the previous fragment back; a refused configuration that stays fails every later reload, and the platform playbook reports the host.
 What becomes of the route when a deploy fails is [§ 6 PLX-Delivery](delivery.md), and when its environment's file is deleted [§ 3 PLX-Platform](platform.md).
 
 
@@ -48,4 +48,4 @@ The deploy does not depend on the fence: the stack contract fixes no health path
 
 The platform playbook's roles carry the proxy and its root configuration, and the stack playbook carries the fragment of an environment; both ship in `plexus.platform`.
 The host-level facts (`ingress_proxy_protocol_from`, `ingress_trusted_proxies`) describe what sits in front of the host and are set per host, not per stack.
-Caddy is a suggested default, not part of the module's mechanics: a tenant substituting another proxy replaces the role `ingress` and the step of the stack role that writes a fragment, and says so in the body of its operations repo's marker.
+Caddy is a suggested default, not part of the module's mechanics: a tenant substituting another proxy replaces the roles `caddy` and `ingress` and the step of the stack role that writes a fragment, and says so in the body of its operations repo's marker.

@@ -28,8 +28,8 @@ There are two flows:
 - **Runtime secrets:** each entry under `secrets` of an environment's file is the same kind of `op://` pointer ([§ 3 PLX-Stack](../contracts/stack.md)).
   The stack playbook resolves it where it runs, a CI job or a person's machine, and writes the value to `.env.secret` in the environment's directory on the host; the stack's compose file loads it via `env_file`.
   In CI it reads the vault with a read-only service account token (§ 3); a person's run uses the person's own session of the vault's CLI.
-  A pointer whose value is empty in the vault is refused, so that a secret never reaches a container as nothing; a read that takes more than thirty seconds, which is mostly an unlock prompt nobody answers, fails the deploy.
-  `.env.secret` ends empty when the environment's last secret goes, so that no value outlives its pointer.
+  A pointer whose value is empty in the vault is refused, so that a secret never reaches a container as nothing; a read that takes more than thirty seconds by default, which is mostly an unlock prompt nobody answers, fails the deploy.
+  `.env.secret` ends empty when the environment's last secret goes; the last values stay in `.env.secret.prev`, mode 0600, on the host until `.env.secret` changes again.
 
 `plx deploy` reads no secret: it hands the environment's file to the stack playbook, which resolves the pointers.
 One pointer syntax serves both flows, and every pointer lies in git beside what it serves: the platform's in the operations repo, a stack's in its environment files.
@@ -63,7 +63,7 @@ That item has no environment dimension, because an image is built once and promo
 
 A repo whose jobs read `<tenant>-ci` with its service account holds that token, and none where they read it through a Connect server alone.
 A repo that deploys holds two more as repository secrets: `DEPLOY_SSH_KEY`, the private key its deploy reaches the hosts with, and `DEPLOY_VAULT_TOKEN`, the read-only service account token of `<tenant>`; no GitHub environment holds them.
-The workflow hands the token to the step that runs `plx deploy` alone, with no Connect credentials beside it, since a runner's Connect server serves the vault `<tenant>-ci`; in CI a deploy whose environment files list secrets and that has no token is refused before any host is reached.
+The workflow hands the token to the step that runs `plx deploy` alone, with no Connect credentials; in CI a deploy whose environment files list secrets and that has no token is refused before any host is reached.
 Every other credential a job needs it loads from the vault by pointer, so rotating it is a change in the vault and nothing in the repo.
 The one exception is the key of the tenant's GitHub App, which a repo that reads nothing else from the vault may hold on the forge instead, for the jobs that only push ([§ 8 PLX-Delivery](delivery.md)).
 Hosts and other non-secret facts never go into a vault: an environment's host, hostname and values are in its file ([§ 3 PLX-Stack](../contracts/stack.md)), and sensitivity is the one property that forces a value out of git.

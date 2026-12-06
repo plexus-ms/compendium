@@ -204,10 +204,10 @@ The deploy is `plx deploy` ([PLX-CLI](cli.md)), and the work on a host is the st
 `plx deploy` finds the stacks of the checkout that have a file for the environment it deploys, and resolves the image of each app for the commit, the one `PLX-App/ImageName` names, to its digest.
 It renders each stack's `compose.yaml` from the checkout, with each app's image pinned by its digest in place of `${PLEXUS_TAG}` (`PLX-Stack/ImageRef`), and the commit in place of `${PLEXUS_COMMIT_SHA}` where the file uses the placeholder ([§ 3 PLX-Stack](../contracts/stack.md)), so that a deployment is known by the commit it was deployed from.
 A repo with no stack, a problem the stack loader reports, a missing `ansible-playbook` or collection where some stack has a file for the environment, and an image that does not resolve each refuse the whole run before any host is reached.
-It hands the rendered file and the environment's file to the stack playbook, once per stack, all at once, with no inventory, by the `ansible-playbook` on its path, with the collection installed at the repo's version, which the verb does not check and whose install brings what it depends on.
+It hands the rendered file and the environment's file to the stack playbook, once per stack, all at once, by the `ansible-playbook` on its path, with the collection installed at the repo's version, which the verb does not check and whose install brings what it depends on.
 The stack playbook runs where `plx deploy` runs, a CI job or a person's machine, against the one host the environment's file names, as the deploy user and with no privilege escalation but the one rule that reloads the proxy, and is never installed on a host.
 It lays out the environment's directory, `/opt/stacks/<stack>-<environment>/`, where it is new, and writes `.env`, `.env.secret` and, where the environment has a `hostname`, its port and its route ([§ 3 PLX-Platform](platform.md)).
-Then it writes the rendered file there, pulls and runs `migrate` where the file declares it and the rendered file changed, brings the stack up, and waits for every service that declares a healthcheck to report `healthy`.
+Then it writes the rendered file there; where that file changed it pulls and, where the file declares `migrate`, runs it; it brings the stack up and waits for every service that declares a healthcheck to report `healthy`.
 A run in which no file changed re-creates no container.
 On failure it restores the files it replaced together and brings the stack up again; the route is not rolled back, since it joins the hostname to a port that does not change.
 The header of the stack playbook in `tooling` states its steps.
@@ -218,11 +218,12 @@ A promotion therefore restarts only the services whose image or configuration ch
 
 The deploy reads everything from git (the compose file and the environment's file), from the vault (the secrets) and from the host (`docker ps` is runtime truth) and stores nothing.
 "Which version is live" is the running container's image, queryable from reality, and equally the digest pinned in the compose file the host serves from.
-Rollback needs no memory across runs: the deploy keeps the previous files until it ends, and the images it pins are still in the host's cache.
+Rollback needs no memory across runs: the host keeps the previous copy of each file it replaced, `.env.secret.prev` among them, and the images it pins are still in the host's cache.
+A secret removed from an environment leaves its last value in `.env.secret.prev`, mode 0600, on the host, until `.env.secret` changes again.
 The rollback path never pulls: it has to work while the registry is down or a tag has been pruned, so it re-launches the cached images under the compose file the stack was serving from.
 
 The wait is deadline-based, not one-shot: the deploy waits until every service that declares a healthcheck reports `healthy` to Docker or a deadline expires, so a transient blip inside the window is absorbed.
-The deadline is sixty seconds for the whole wait, and a healthcheck's `start_period` does not extend it; a stack that needs longer raises it with `plx deploy -- -e stack_wait_timeout=<seconds>`.
+The deadline is sixty seconds for the whole wait, and a healthcheck's `start_period` does not extend it;
 A down database fails the deploy, correctly, since the new code cannot serve, and the ensuing rollback is harmless by idempotence; the deploy acts on *whether* the services turned healthy, never on *why* not.
 The alert is deliberately minimal: hand-run, it is the deploy's nonzero exit and its stderr; mounted in CI, the failing job *is* the alert, surfaced however the forge notifies.
 A richer channel is an observability concern (§ 12.4 PLX).
@@ -233,7 +234,7 @@ That is sound only because the stateful profile makes it sound: every migration 
 For the rare deploy that deliberately breaks that discipline, reverting is a restore from backup, not a re-up.
 
 A *first* deploy has no previous compose file: if a service does not turn healthy, the deploy takes down the containers and networks it started, keeps the volumes, and fails loudly, and bringing a new stack up is the operator's supervised act.
-The deploy removes nothing ([§ 3 PLX-Platform](platform.md)).
+The deploy removes no environment: a failed first deploy takes down only what it started, and a service the compose file drops is removed with the next deploy ([§ 3 PLX-Platform](platform.md)).
 `compose up -d` re-creates containers in place, so every deploy that changes a service costs it a few seconds of downtime, the accepted trade at this scale; zero-downtime choreography is a deferred decision with a trigger (§ 6.9 PLX).
 
 The deploy has a fence, and crossing it takes a deliberate, documented decision: no persistent state, no daemon, no UI, no reconciliation loop, no provisioning of platform resources at deploy time.
@@ -247,7 +248,8 @@ A stack that ran ends with the stack playbook's own result, `✓` for a deploy t
 In CI a run whose environment files list secrets and that has no vault token is refused before any host is reached.
 The exit code decides: one stack's failure stops no other's deploy and fails the run, a stack without a file for the environment is a skipped line and no error where another stack has one, and a run in which no stack has a file for the environment fails, since a silent omission would report a deploy that never ran.
 A signal to `plx deploy` stops every playbook run, reports the stacks it stopped as interrupted and ends non-zero, and a playbook run that takes more than an hour is stopped and fails.
-Arguments after `--` reach every playbook run; the playbook refuses `--limit`, `--tags` and `--skip-tags`, since it takes its one host from the environment's file.
+Arguments after `--` reach every playbook run, and what the playbook refuses is in its header.
+Two deploys of one environment at once are not supported and can both fail, so whoever deploys by hand keeps clear of the pipeline's run.
 Hand-run, it is `plx deploy --environment <name>` in any repo's checkout, and the person needs `ansible-playbook`, the collection, ssh access to the host as the deploy user, a session of the vault's CLI where the environment has secrets, and Docker with buildx logged in to the registry where a stack with a file for the environment runs an app of the repo, all only where some stack has one.
 `plx -n deploy …` reads everything, the digests among them, and runs each stack's playbook with `--check --diff`: it reaches the host, changes nothing there, and keeps the rendered files in a temporary directory it names, and the `ansible-playbook` command it prints, without `--check --diff`, is the deploy, which is what makes a forge-less deploy possible, with or without the tool.
 The deploy host is substance: the `host` of the environment's file ([§ 3 PLX-Stack](../contracts/stack.md)).
@@ -269,7 +271,7 @@ A red staging deploy directly falsifies `develop`'s prod-readiness, hence the pr
 ## § 8 Where the jobs run
 
 > - `PLX-Delivery/PrivateRunners`: A runner of the tenant's own MUST serve only that tenant's private repos.
-> - `PLX-Delivery/CIVault`: What a CI job reads MUST live in the vault `<owner>-ci` ([§ 3 PLX-Secrets](secrets.md)), and what a runner host reads when it is set up in the vault `<owner>-ci-host`, which no job reads; a job MUST read `<owner>-ci` through its runner's Connect server or with one service account token, which is then the one secret of that vault its repo holds, and CI's credentials MUST reach a workflow in no other way; the exceptions are the credentials of the tenant's GitHub App, which a repo that reads nothing else from the vault MAY hold on the forge instead, as the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY`, and the deploy key and the read-only token of the vault `<owner>`, which a repo that deploys MUST hold as the repository secrets `DEPLOY_SSH_KEY` and `DEPLOY_VAULT_TOKEN` ([§ 3 PLX-Secrets](secrets.md)).
+> - `PLX-Delivery/CIVault`: What a CI job reads MUST live in the vault `<owner>-ci` ([§ 3 PLX-Secrets](secrets.md)), and what a runner host reads when it is set up in the vault `<owner>-ci-host`, which no job reads; a job MUST read `<owner>-ci` through its runner's Connect server or with one service account token, which is then the one secret of that vault its repo holds, and CI's credentials MUST reach a workflow in no other way; the exceptions are the credentials of the tenant's GitHub App, which a repo that reads nothing else from the vault MAY hold on the forge instead, as the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY`, and the deploy key and the read-only token of the vault `<owner>`, which a repo that deploys MUST hold as repository secrets ([§ 3 PLX-Secrets](secrets.md)).
 > - `PLX-Delivery/TrustedCache`: A key of the tenant's cache buckets MUST NOT be held outside its runner hosts and the vault `<owner>-ci-host`, and a token of a trusted cache server MUST NOT be held outside the runner hosts, the vaults `<owner>-ci` and `<owner>-ci-host`, and CI's jobs; a development machine or an agent session MAY hold the token of a shared cache server.
 
 This section binds every repo that mounts a verb on the forge, and the tenant that keeps runner hosts and caches.

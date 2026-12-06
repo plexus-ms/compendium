@@ -54,7 +54,7 @@ A stack that does not meet a requirement of this page lists the requirement's na
 A repo with one stack holds it in `stack/`, and the stack has the repo's name.
 A repo with several holds each in `stacks/<stack>/`, and each has the name of its directory, one of which may be the repo's name.
 A repo with no stack, such as a package repo, has neither directory.
-The two layouts, for a repo `shop` of the tenant `acme`:
+The two layouts, for a repo `shop` of the tenant `acme` whose environments, in this example, are `production` and `staging`:
 
 ```
 shop/                          shop/
@@ -169,12 +169,12 @@ Software the tenant does not build fits without a second mechanism: its stack li
 > - `PLX-Stack/DeclaredHasFile`: Every environment a repo declares under `environments` in its root marker MUST have a file in at least one of the repo's stacks.
 
 `plx doctor` checks `PLX-Stack/EnvFileLoad` on the service that publishes the loopback port and on every service that runs the image of one of the stack's apps, and of `PLX-Stack/NoCommittedSecrets` that the repo tracks no `.env` and no `.env.secret`.
-It checks `PLX-Stack/EnvironmentFile`, of `host` its form and not that the host answers, refusing a number or a boolean under `env` with the advice to quote it, and of its last clause that neither `env` nor `secrets` lists `COMPOSE_PROJECT_NAME` or a variable of the table below, not every name under `PLEXUS_`; and it checks `PLX-Stack/EnvironmentParity`.
+It checks `PLX-Stack/EnvironmentFile`, of `host` its form and not that the host answers, refusing a number or a boolean under `env` with the advice to quote it, and of its last clause that neither `env` nor `secrets` lists `COMPOSE_PROJECT_NAME` or any name under `PLEXUS_`; and it checks `PLX-Stack/EnvironmentParity`.
 It checks of `PLX-Stack/EnvironmentCoverage` that every variable interpolated in a value of the compose file is listed under `env` of every environment file; it reads no key of the compose file, and not how a secret reaches a container.
 It checks `PLX-Stack/FileNamesDeclared` and `PLX-Stack/DeclaredHasFile`, the files and the declaration, not the branches.
 
 The seam is "the deployer hands the stack an environment", and the environment is a file beside the stack.
-An environment's file lies in the stack's directory and is named after the environment, `stack/production.yaml` or `stacks/<stack>/staging.yaml`, and it holds the whole of the environment's configuration: the host, the public name, the values, and pointers to the secrets in the tenant's vault ([PLX-Secrets](../approaches/secrets.md)).
+An environment's file lies in the stack's directory and is named after the environment, `stack/<environment>.yaml` or `stacks/<stack>/<environment>.yaml`, as `stack/production.yaml` for an environment its repo calls `production`, and it holds the whole of the environment's configuration: the host, the public name, the values, and pointers to the secrets in the tenant's vault ([PLX-Secrets](../approaches/secrets.md)).
 `compose` names no environment, since `compose.yaml` is the stack's own file.
 
 ```yaml
@@ -202,6 +202,7 @@ A process that cannot start never turns healthy, and the deploy restores the pre
 
 A repo declares its environments in its root marker (§ 1.4 PLX), each with the branch it promotes from ([§ 3 PLX-Delivery](../approaches/delivery.md)), and a stack has an environment by its file.
 The declaration and the files meet in the two checks above: a file names a declared environment, and a declared environment has a file in some stack, while a stack may leave out an environment that another stack has.
+An environment added to a repo that has stacks is declared in the root marker, which `plx apply` brings into the workflows ([§ 3 PLX-Delivery](../approaches/delivery.md)), and its file is written by hand in each stack that is deployed there, since the templates write a stack's files at its birth alone ([§ 3 PLX-Updates](../approaches/updates.md)).
 Deleting a stack's file takes the environment out of every later deploy of that stack; what becomes of it on its host is [§ 3 PLX-Platform](../approaches/platform.md).
 
 The reserved vocabulary is small, and each name has one provider:
@@ -378,7 +379,7 @@ An environment's data arrives by restore or by real use, never by seed.
 
 The contract stays interior-blind; a requirement that names a database, a framework, or an ORM has wandered in from an approach and goes back there.
 A profile holds what distinguishes its shape; anything true of every stack belongs in §§ 1 to 7.
-The templates ship the arrangement that satisfies this page: a stack's directory with its marker, a compose file with the contract labels and healthchecks, and an environment file for each of `production` and `staging`.
+The templates ship the arrangement that satisfies this page: a stack's directory with its marker, a compose file with the contract labels and healthchecks, and an environment file for each environment the repo declares.
 When this page changes, the templates change in the same version.
 The stateful profile is written against the one migration path the deploy has.
 A change to how the stack playbook runs `migrate` ([§ 6 PLX-Delivery](../approaches/delivery.md)) is a change to § 9.2 here, in the same version.

@@ -251,9 +251,10 @@ The deploy's rollback decision rides on the healthchecks: after `up` it waits fo
 Declared in the compose file, a healthcheck is part of the run shape and versions with the code.
 It names no path the platform has to know, and an image the tenant does not build is checked the same way, with whatever command its image allows.
 
-The deploy's wait is bounded, so a healthcheck's timing matters as much as its command.
+The deploy's wait is bounded, sixty seconds for the whole of it ([§ 6 PLX-Delivery](../approaches/delivery.md)), so a healthcheck's timing matters as much as its command.
 Docker probes every five seconds inside the start period unless told otherwise, and every `interval` after it, so a service ready a moment after a fresh start can be seen healthy only many seconds later, or not before the wait runs out.
-A `start_period` at least as long as the deploy's wait, with a short `start_interval` such as `1s`, brings the first probes within a second of a fresh start, and `interval` stays as long as the steady state wants.
+A `start_period` with a short `start_interval` such as `1s` brings the first probes within a second of a fresh start, and `interval` stays as long as the steady state wants.
+The start period does not extend the deploy's wait: a service that needs longer than the wait to turn healthy fails the deploy.
 `start_interval` needs Docker Engine `25.0` and Docker Compose `2.20.2` or later on the host.
 
 What a healthcheck should cover follows from its meaning.
@@ -291,10 +292,10 @@ The deploy runs from a checkout of the stack's source repo, a CI job or a person
 
 > - `PLX-Stack/Deploy`: The deployer MUST run a stack's `migrate` service, where its compose file declares one, before bringing the stack up, MUST wait for every service that declares a healthcheck to report healthy, and on failure MUST restore every file of the environment's directory it replaced to its previous content, together, and bring the stack up again.
 
-The deploy pulls, migrates and brings the stack up, and Compose decides per container what to re-create: a container whose image digest and environment did not change keeps running.
+The deploy, where the compose file changed, pulls and migrates, and brings the stack up, and Compose decides per container what to re-create: a container whose image digest and environment did not change keeps running.
 A failure before `up`, a pull or a migrate, leaves the running containers as they were.
-A first deploy has nothing to restore, and fails loudly when a service does not turn healthy.
-How the deploy does each step, which files it restores and what it leaves, and what it prints, is [§ 6 PLX-Delivery](../approaches/delivery.md); that it removes nothing is [§ 3 PLX-Platform](../approaches/platform.md).
+A first deploy has nothing to restore: when a service does not turn healthy it takes down what it started, keeps the volumes, and fails loudly.
+How the deploy does each step, which files it restores and what it leaves, and what it prints, is [§ 6 PLX-Delivery](../approaches/delivery.md); that it removes no environment is [§ 3 PLX-Platform](../approaches/platform.md).
 
 Restoring re-launches the previous images against a schema `migrate` has already changed, which is sound only under the stateful profile's discipline (§ 9.2).
 
@@ -376,7 +377,7 @@ An environment's data arrives by restore or by real use, never by seed.
 
 The contract stays interior-blind; a requirement that names a database, a framework, or an ORM has wandered in from an approach and goes back there.
 A profile holds what distinguishes its shape; anything true of every stack belongs in §§ 1 to 7.
-The templates ship the arrangement that satisfies this page: a stack's directory with its marker, a compose file with the contract labels and healthchecks, and an environment file per environment.
+The templates ship the arrangement that satisfies this page: a stack's directory with its marker, a compose file with the contract labels and healthchecks, and an environment file for each of `production` and `staging`.
 When this page changes, the templates change in the same version.
 The stateful profile is written against the one migration path the deploy has.
 A change to how the stack playbook runs `migrate` ([§ 6 PLX-Delivery](../approaches/delivery.md)) is a change to § 9.2 here, in the same version.

@@ -52,7 +52,7 @@ The job `deploy` runs nothing of the repo's code, on a `delivery` slot: it insta
 It is never cancelled, since a deploy cut off between migrate and up would strand the host; it is queued, at most one running and the newest waiting, per branch.
 
 `plx-ci setup` is the one step that prepares a job, of a kind it is told: `repo`, told with `--publishes` what the repo's `publish` puts into a registry (`images`, `npm`, `github` or `nothing`), `deploy`, `changeset`, `update`, and the promotion of an environment (§ 3).
-It accepts a job `deploy` only on a declared `env/<name>`.
+It accepts a job `deploy`, and the job `repo` that publishes images in `on_push`, only on a declared `env/<name>`.
 It does the logins to the forge's registries, finds the caches, joins the overlay on a forge runner, mints the token of the tenant's GitHub App for the jobs that need one, for the one repo and the permissions they need, and hands a later step the secrets it needs (§ 8); its header in `tooling` states its steps.
 Actions of third parties appear where a step needs one, the checkout, mise, the upload of a failed suite's results and a package repo's `changesets/action`, each pinned by the template to a commit.
 

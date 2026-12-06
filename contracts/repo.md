@@ -34,6 +34,7 @@ A repo is bound by this contract by being a repo; the marker does not list the c
 > - `PLX-Repo/Hooks`: Every repo MUST wire hk git hooks: a pre-commit hook that is fast and whose steps are the repo's choice, and a pre-push hook that runs `check` and `test`.
 > - `PLX-Repo/HooksDelegate`: Git hooks SHOULD delegate to mise tasks.
 > - `PLX-Repo/NoTaskGraph`: mise tasks MUST NOT encode cross-project ordering.
+> - `PLX-Repo/NoCommandAlias`: A repo MUST NOT carry a mise task that merely runs a command of `plx` under a name of its own.
 
 `plx doctor` checks of `PLX-Repo/Hooks` that `hk.pkl` wires a pre-commit hook and a pre-push hook, written literally in its `hooks` block, not what either runs.
 
@@ -56,6 +57,10 @@ Where the toolchain shares a cache with CI, a pull request whose push passed the
 Hooks self-install via the `mise.toml` `[hooks] postinstall` on the first `mise install`, with no per-repo or per-machine step; `HK=0 git …` bypasses a hook when needed.
 The templates' `postinstall` installs the hooks only where hk is on the PATH.
 A CI job whose mise installs only the tools the job names has no hk and needs no hooks, so the step stays silent there instead of failing.
+
+A mise task holds what the repo knows and `plx` cannot: what depends on the repo's toolchain, or the binding of a shared verb to this repo's paths, as the compendium's `check` binds the requirements check to its own pages.
+A command of `plx` holds what is identical in every repo, so a task that merely runs one would be a second name for the same thing, kept in every repo (`PLX-Repo/NoCommandAlias`).
+Deploying, promoting and releasing are therefore commands of `plx`, `deploy`, `promote` and `release`, and no repo has a task for them ([PLX-CLI](../approaches/cli.md)); the six verbs of § 3 stay six, since each is the repo's own incantation behind a shared name.
 
 The answer to *"how do I run you?"* is always a mise verb, asked at the repo root: `mise :verb` answers repo-wide, `mise :verb <name>` scopes the answer to the one app or package of that name.
 The verbs live only at the root; a per-app `mise.toml` would be a second encoding of the same delegation.
@@ -87,8 +92,7 @@ A test that skipped where its machine lacks something would pass there and fail 
 `publish` puts what the repo ships into a registry, and what that means is the repo's own: an app repo pushes each app's image, a package repo publishes its packages, and a repo that publishes nothing has an empty `publish`.
 Every verb answers repo-wide, or scoped to one app or package by its name: `build`, `check` and `test` with what the named unit depends on, and `e2e` with every suite that depends on it.
 A verb that applies only to the whole repo accepts a name and ignores it, as `publish` does in a package repo, which publishes every package with a pending release, and in an app repo, which makes every app's image.
-Deploying is no verb of a repo: `deploy` is a command of `plx`, the same for every repo, which launches what `publish` put into the registry ([§ 6 PLX-Delivery](../approaches/delivery.md)).
-`release` is no verb either: the word is kept for cutting a version of a repo.
+Deploying, promoting and releasing are no verbs of a repo (§ 2): `deploy` launches what `publish` put into the registry, `promote` moves an environment's branch, and `release` cuts a version of the repo ([§§ 6, 3 and 9 PLX-Delivery](../approaches/delivery.md)).
 Migration is deliberately not a verb: at deploy time the repo is absent and the artifact is what is present.
 Migrating is a capability of the image, declared in its stack's compose file (`PLX-Stack/Stateful/MigrateService`) and invoked by the deploy through docker.
 Toolchain pinning follows § 2, so setup is `git clone && mise :dev` everywhere.
@@ -101,7 +105,7 @@ The test is whether a repo in a different ecosystem could answer the line unchan
 If not, it belongs in a toolchain module.
 
 The marker's frontmatter is read by `plx` (§ 1.4 PLX).
-A change to its format that breaks an existing marker is made only in a major version (§ 1.5 PLX).
+A change to its format that breaks an existing marker is made only in a major Plexus version (§ 1.5 PLX).
 A change that breaks no existing marker is made in a minor or a patch: a key added whose default keeps the previous behaviour, or a key removed while the behaviour stays the same.
 
 Approaches on the authors' side: [PLX-JS](../approaches/js.md), [§§ 4 and 5 PLX-Delivery](../approaches/delivery.md), [PLX-Updates](../approaches/updates.md).

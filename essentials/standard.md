@@ -498,7 +498,7 @@ More approaches to background jobs and centralized orchestration may follow in t
 ### § 5.4 Stack contract
 
 What a stack and the host the platform prepared owe each other.
-A stack is one compose file of zero or more apps and other services, at `stack/compose.yaml` in a repo with one stack or `stacks/<stack>/compose.yaml` in a repo with several, with a marker naming its profile, and it is the unit of deployment.
+A stack is one compose file of zero or more apps and other services, at `stack/compose.yaml`, named for the repo, or `stacks/<stack>/compose.yaml`, named for its directory, with a marker naming its profile, and it is the unit of deployment.
 Its compose file names each app's image with one shared tag, loads the environment from two files, publishes at most one HTTP port on loopback, and declares the healthchecks the deploy waits for.
 Each environment of a stack is a file beside its compose file, naming its host, its hostname, its values and pointers to its secrets.
 It lives in `/opt/stacks/<stack>-<environment>/` on a host the platform prepared for any stack, where the deploy writes the environment's files, its port and its route, and the compose file with every app's image pinned by digest.

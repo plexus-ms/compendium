@@ -716,18 +716,20 @@ What survives a lost host, a bad release, or a mistake: backups, restores, and h
 
 ### § 11.1 Backups per service
 
-Per-service dumps discovered from `plexus.backup` labels, an off-site repository, a hand-runnable restore verb.
-Designed and not yet shipped: [backups per service](../approaches/backup.md) is a note until the handlers exist.
+A timer on each host dumps every data service that carries a `plexus.backup` label, reads the dump back, backs it up to an off-site repository of the environment's own and keeps copies on the host; a stack is covered by carrying the label.
+Databases only: a stack's volumes of files rest on § 11.2, and a restore is done by hand.
+[PLX-Backup](../approaches/backup.md), at candidate maturity; the label is [`PLX-Stack/Stateful/BackupLabel`](../contracts/stack.md).
 
 ### § 11.2 Backups of whole machines
 
-The infrastructure layer's backup server takes every guest, encrypted, pruned and verified on its own schedule, with an off-site copy; what covers a tenant's data until § 11.1 ships.
+The infrastructure layer's backup server takes every guest, encrypted, pruned and verified on its own schedule, with an off-site copy; it restores a host, where § 11.1 restores one environment's data.
 [§ 3 PLX-Infrastructure](../approaches/infrastructure.md).
 
 ### § 11.3 Restore testing
 
-Untested backups are not backups: a new backup path passes one end-to-end restore before it is relied upon, and a scheduled restore test raises its own missed-job alert.
-Stated in the [backups note](../approaches/backup.md); the tenant running whole-machine backups drills restores by hand today.
+Untested backups are not backups: a new backup path passes one end-to-end restore before it is relied upon.
+A restore verb and a scheduled restore test that raises its own missed-job alert are not shipped, so both drills, of a service's dump and of a whole machine, are a person's today.
+[§ 3 PLX-Backup](../approaches/backup.md).
 
 ### § 11.4 Disaster recovery
 

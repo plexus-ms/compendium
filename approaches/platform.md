@@ -35,7 +35,7 @@ The CI layer's, `plexus.ci.playbook`, targets no group and takes no inventory: a
 The platform playbook runs on the group `platform`, in this order:
 
 - the host baseline (§ 2, tagged `host`);
-- the platform roles (tagged `platform`: `deploy_user`, `caddy` and `ingress`), which prepare the host for stacks (§ 3) and run the proxy ([PLX-Ingress](ingress.md));
+- the platform roles (tagged `platform`: `deploy_user`, `caddy`, `ingress` and `backup`), which prepare the host for stacks (§ 3), run the proxy ([PLX-Ingress](ingress.md)) and back up the stacks' labelled data services ([PLX-Backup](backup.md));
 - the lock-down roles that have to run after everything that opens a port (`firewall`, `sshd`, tagged `host`).
 
 `--tags platform` is the layer without the baseline, `--limit <host>` one host; `--list-tags` prints the rest.
@@ -54,7 +54,7 @@ Ops changes are applied by `mise platform` in the tenant's operations repo, dry-
 No playbook of a layer is mounted on CI: those act as root on every host, so an operator applies them, and a runner host its own.
 The stack playbook is no playbook of a layer: it acts as the deploy user on one host, which is why CI runs it, under the trade-off of § 3.
 A dry run shows neither the registry login nor the stack playbook's pull, migrate and up.
-The opt-in roles of the baseline (`hostname`, `netbird`, `alloy`) run where the inventory sets `<role>_enabled`, and `mail` where `mail_smtp` is set.
+The opt-in roles of the baseline (`hostname`, `netbird`, `alloy`) run where the inventory sets `<role>_enabled`, `mail` where `mail_smtp` is set, and `backup` where `backup_repository` is.
 The shipped playbook therefore lists them unconditionally and the tenant decides per group or host.
 
 
@@ -90,6 +90,7 @@ The platform playbook prepares a host for stacks and knows none (`PLX-Stack/Prep
 It makes the deploy user and the directory `/opt/stacks`, owned by that user; a directory of route fragments that the proxy's root configuration imports and the deploy user may write ([PLX-Ingress](ingress.md)); and one sudo rule that lets the deploy user reload the proxy and nothing else.
 It also logs the deploy user in to the registry where the operations repo gives it credentials, since the stack playbook pulls as that user.
 It reads no stack, no environment and no record of either, and it writes nothing under `/opt/stacks`.
+The backup it installs finds the data services to back up by their label when it runs, so it needs no record either ([PLX-Backup](backup.md)).
 A host whose inventory sets `plexus_apps`, or a `plexus_deploy_root` other than `/opt/stacks`, is told that neither is read, and the run goes on.
 A proxy configuration that Caddy refuses fails the host at the end of the run, after the lock-down roles, so that a broken route never keeps a host from its firewall and sshd settings.
 

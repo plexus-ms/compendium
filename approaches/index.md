@@ -16,7 +16,7 @@ The columns *Depends on* and *Consumes* repeat each page's frontmatter for the r
 | PLX-Platform | [the operations platform](platform.md) | standard | host | PLX-Tenancy | PLX-Host, PLX-Stack |
 | PLX-Ingress | [ingress](ingress.md) | standard | host | PLX-Platform | PLX-Stack |
 | PLX-Secrets | [secrets delivery](secrets.md) | standard | host | PLX-Platform | PLX-Stack |
-| – | [backups per service](backup.md) | note | host | PLX-Platform | PLX-Stack |
+| PLX-Backup | [backups per service](backup.md) | candidate | host | PLX-Platform | PLX-Stack |
 | – | [scheduled jobs and the dead-man's-switch](scheduling.md) | note | host | PLX-Platform | – |
 | – | [host lifecycle](host-lifecycle.md) | note | host | PLX-Platform | – |
 | PLX-Infrastructure | [the infrastructure layer](infrastructure.md) | candidate | host | PLX-Tenancy | – |

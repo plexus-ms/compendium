@@ -322,11 +322,13 @@ Its requirements are those of §§ 9.1 to 9.3, in addition to §§ 1 to 7.
 
 ### § 9.1 Data services
 
-> - `PLX-Stack/Stateful/BackupLabel`: Once the `plexus.platform` collection ships per-service backups, a stateful stack's data services MUST carry the label `plexus.backup=<type>`, a type being valid exactly when the collection ships a backup handler for it.
+> - `PLX-Stack/Stateful/BackupLabel`: A stateful stack's data services MUST carry the label `plexus.backup=<type>`, a type being valid exactly when the `plexus.platform` collection ships a backup handler for it.
 > - `PLX-Stack/Stateful/OwnDatabase`: A stateful stack SHOULD default to one database container of its own.
 
-`PLX-Stack/Stateful/BackupLabel` is not in force while no handler exists: the backup job that reads the labels is still a note ([backups per service](../approaches/backup.md)).
-Once the handlers ship, the job discovers what to dump by reading the labels, so a newly deployed stack is covered with zero bookkeeping.
+`plx doctor` checks of `PLX-Stack/Stateful/BackupLabel` that the value of a `plexus.backup` label is a type the collection has a handler for; which services hold data it cannot tell, so a data service without the label is not found.
+
+The backup job discovers what to dump by reading the labels, so a newly deployed stack is covered with zero bookkeeping ([PLX-Backup](../approaches/backup.md)).
+A data service of a type no handler exists for cannot carry a valid label, and its stack owns that as a deviation and says in its marker what backs the service up instead.
 Extending the backup vocabulary means adding one handler upstream, after which every stack using that data-service type is covered.
 A database container of the stack's own gives full isolation and dies with the stack.
 
@@ -385,5 +387,5 @@ When this page changes, the templates change in the same version.
 The stateful profile is written against the one migration path the deploy has.
 A change to how the stack playbook runs `migrate` ([§ 6 PLX-Delivery](../approaches/delivery.md)) is a change to § 9.2 here, in the same version.
 
-Approaches on the platform's side: [PLX-Platform](../approaches/platform.md), [PLX-Ingress](../approaches/ingress.md), [PLX-Secrets](../approaches/secrets.md), [§ 6 PLX-Delivery](../approaches/delivery.md), [backups per service](../approaches/backup.md).
+Approaches on the platform's side: [PLX-Platform](../approaches/platform.md), [PLX-Ingress](../approaches/ingress.md), [PLX-Secrets](../approaches/secrets.md), [§ 6 PLX-Delivery](../approaches/delivery.md), [PLX-Backup](../approaches/backup.md).
 On the stack's side: [PLX-Delivery](../approaches/delivery.md) and the templates.

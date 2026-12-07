@@ -41,7 +41,7 @@ A stack that does not meet a requirement of this page lists the requirement's na
 
 ## § 2 The layout and the compose file
 
-> - `PLX-Stack/Compose`: Every stack MUST be one compose file, `stack/compose.yaml` for the stack named for the repo, or `stacks/<stack>/compose.yaml` for each stack named for its directory, which declares every service the stack runs and serves all of the stack's environments.
+> - `PLX-Stack/Compose`: Every stack MUST be one compose file, `stack/compose.yaml` or `stacks/<stack>/compose.yaml`, which declares every service the stack runs and serves all of the stack's environments.
 > - `PLX-Stack/Layout`: A repo MUST NOT hold both `stack/` and `stacks/`, and MUST NOT keep a compose file of a stack at its root or inside an app.
 > - `PLX-Stack/SourceRepo`: Every stack MUST have exactly one source repo, the repo that holds its directory.
 > - `PLX-Stack/AppInStack`: Every app MUST have its image named in the compose file of at least one stack of its repo.
@@ -51,7 +51,8 @@ A stack that does not meet a requirement of this page lists the requirement's na
 
 `plx doctor` checks `PLX-Stack/Layout` and `PLX-Stack/AppInStack`; of `PLX-Stack/Compose` that every stack has its `compose.yaml`; of `PLX-Stack/ImageRef` that every image naming an app of the repo has that form, with or without an error message, and every other image holds no interpolation; and of `PLX-Stack/TenantLabel` that every service carries a `plexus.tenant` label with a value, not that the value is the tenant's slug.
 
-A repo holds a stack in `stack/`, and the stack has the repo's name, or holds each of its stacks in `stacks/<stack>/`, one or several, and each has the name of its directory, one of which may be the repo's name.
+A repo with one stack holds it in `stack/`, where it has the repo's name, or in `stacks/<stack>/`, where it has the name of its directory.
+A repo with several holds each in `stacks/<stack>/`, and one of them may have the repo's name.
 A repo with no stack, such as a package repo, has neither directory.
 The two layouts, for a repo `shop` of the tenant `acme` whose environments, in this example, are `production` and `staging`:
 

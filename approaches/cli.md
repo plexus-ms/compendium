@@ -143,7 +143,7 @@ Two dry runs have an effect: the dry run of `ship` previews the unreleased templ
 
 The command tasks in the infrastructure roles stay Ansible ([PLX-Infrastructure](infrastructure.md)).
 The hook and task stanzas repeated across the upstream repos stay manual sync, because the upstream repos are not consumers of any template.
-A tenant's restore drill scripts and per-stack backup hooks are the prototypes of [backups per service](backup.md) and move upstream with that module, not with this one.
+A `restore` command and a scheduled restore test belong to [PLX-Backup](backup.md) and are not shipped; a tenant's restore drill scripts are their prototypes and move upstream with that module, not with this one.
 
 
 ## § 6 Order of migration

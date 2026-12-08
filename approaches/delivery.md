@@ -43,7 +43,7 @@ Hand-run, `publish` publishes what the checkout holds, and `deploy` deploys the 
 > - `PLX-Delivery/GeneratedWorkflows`: A tenant repo SHOULD carry only the workflows its templates generate.
 > - `PLX-Delivery/NoWorkflowLogic`: A tenant repo MUST NOT carry logic in workflow YAML.
 
-This section binds every repo that mounts a verb on the forge; its template renders every workflow it carries in full, with the one exception of § 8.
+This section binds every repo that mounts a verb on the forge; its template renders every workflow it carries in full.
 A workflow is a mount, named after the occasion that runs the verbs, and a step of it is one command: logic lives in `plx-ci` and `plx`, never in workflow YAML.
 No `run:` line holds an expression of the forge or logic of the shell: an input reaches a tool through the step's `env:`, and beyond a plain command a line holds at most a quoted variable of that `env:`, as the argument of a third-party tool that cannot read it from the environment, or is the step that leaves the overlay, `sudo netbird down || true`, which must not fail a job that has done its work.
 
@@ -422,9 +422,6 @@ On GitHub Free, organisation secrets and variables reach public repositories onl
 - The caches, for a tenant that keeps them: the two buckets with their lifecycle rule, and a storage key for each in `<owner>-ci-host`.
 - Under `byom`: the vault `<owner>-ci-host` with its items and a service account that reads it alone, the hosts in the map of the operations repo's `ci/` with the provider's token its pointer names and a durable place for its state, and, where a host runs one, a Connect server in 1Password with access to the CI vault alone, which holds the deploy key and the runtime secrets.
 - Under `netbird`: a setup key whose policy allows the app hosts' SSH and the cache host's ports, and the policy that admits only CI's ephemeral peers to the cache host's trusted port.
-
-**The sweep** is the workflow `housekeeping` of an operations repo that answers `housekeeping`, which sweeps daily the throwaway instances that the pipelines of an earlier Plexus version launched.
-It is the one workflow a template renders that calls a reusable workflow of `plexus-ms`, `_housekeeping.yml` of `tooling` at the Plexus version the repo is on, and both leave with the question once no tenant has such instances.
 
 Two trade-offs are named rather than implied.
 A runner host persists between jobs, against "primitives should rarely remember anything": what it keeps is the tool caches and the pnpm store of its `repo` slots and the BuildKit service's layer cache, and it is replaced, never repaired.

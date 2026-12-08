@@ -210,7 +210,7 @@ Two rules keep the line where it is.
 Tooling and libraries meet only through contracts (§ 1.3), never through a shared version number: nothing that carries the Plexus version is a dependency of an app.
 And a repo of its own is warranted only by releases of its own or by a technical necessity; everything else joins `tooling` or `libraries`.
 
-`tooling` carries everything of the first kind: the four `plexus.*` Ansible collections and the Terraform modules, one reusable workflow, the sweep's ([§ 8 PLX-Delivery](../approaches/delivery.md)), the shared update-bot preset, the templates, and the packages `@plexus-ms/cli`, `@plexus-ms/cli-ci`, `@plexus-ms/cli-template` and `@plexus-ms/lib`.
+`tooling` carries everything of the first kind: the four `plexus.*` Ansible collections and the Terraform modules, the shared update-bot preset, the templates, and the packages `@plexus-ms/cli`, `@plexus-ms/cli-ci`, `@plexus-ms/cli-template` and `@plexus-ms/lib`.
 The templates ship inside `@plexus-ms/cli`, so that the `plx` a repo pins brings the templates of the version it is on.
 Each collection's `galaxy.yml` version mirrors the tag exactly, and the packages are published to npm at the Plexus version, so that the tools a repo runs and the version it is on are one number.
 The tool that cuts a version, `plx-dev`, lives there too and is never published: the maintainers run it from their `tooling` checkout, so it is always the code at `main` and never a release behind the one it cuts.

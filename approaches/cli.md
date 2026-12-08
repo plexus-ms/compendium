@@ -93,7 +93,7 @@ Everything else the deploy needs of it, it asks the running containers, which is
 
 **Rung one of the ladder for the verbs themselves.**
 A published `@plexus-ms/cli` is immutable and provenance-attested ([§ 5 PLX-Delivery](delivery.md)), pinned in a repo's `mise.toml` at the Plexus version, and moved by the pull request in which the repo takes a version ([§ 1 PLX-Updates](updates.md)).
-The version tag of `tooling` pins only what is no package, the collections, the Terraform modules and the sweep's workflow ([§ 8 PLX-Delivery](delivery.md)), and every version tag is locked by an immutable release (§ 1.6 PLX).
+The version tag of `tooling` pins only what is no package, the collections and the Terraform modules, and every version tag is locked by an immutable release (§ 1.6 PLX).
 The playbook wrapper reaches a tenant by a template, the second rung of § 4.3 PLX.
 For the verbs that is a tighter supply chain, not only better ergonomics.
 

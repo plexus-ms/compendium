@@ -2,8 +2,8 @@
 title: The Plexus Standard (PLX)
 short_title: The Standard
 description: The map of Plexus — one section per concern, from the organisation to the metal and back to upkeep, each pointing at the modules that cover it and naming what is not covered yet.
-version: 0.135.0
-timestamp: 2026-12-03
+version: 0.140.1
+timestamp: 2026-12-08
 order: 1
 ---
 
@@ -43,7 +43,7 @@ Plexus revolves around tenants sharing methodology but never substance:
 - **Seam** — where two sides owned by different people or tools meet: one layer and the next, or the authors of a repo and whatever runs it.
   A seam is named by its two sides and made explicit as exactly one contract (§ 1.3).
 - **Module**, **contract**, **profile**, **approach**, **requirement**, **check**, **maturity** — see § 1.3.
-- **Marker** — the `PLEXUS.md` at the root of every repo and every app: in its frontmatter the unit's configuration (the Plexus version the repo is on, the templates the unit is generated from, the answers to their questions) and the requirements the unit does not meet, in its body the reasons (§ 1.4).
+- **Marker** — the `PLEXUS.md` at the root of every repo, every app and every stack: in its frontmatter the unit's configuration (the Plexus version the repo is on, the templates the unit is generated from, the answers to their questions) and the requirements the unit does not meet, in its body the reasons (§ 1.4).
 - **Plexus version** — the one number Plexus carries: a plain semver tag stamped identically on `tooling` and the compendium; a repo is on the version its root marker names (§ 1.5).
 - **Tooling** and **libraries** — the two ways a primitive reaches a tenant: tooling runs around an app and carries the Plexus version, a library is imported by an app and carries a version of its own (§ 1.5).
 - **Template** — a directory of files and a manifest of their questions, from which `plx` generates a repo or an app and re-syncs it; the template is what does an approach (§ 1.3, § 13.3).
@@ -52,9 +52,15 @@ Plexus revolves around tenants sharing methodology but never substance:
 Tenants usually build and ship software:
 
 - **Repo** — one release cycle and one toolchain inside a tenant bundled in one forge repository ([PLX-Repo](../contracts/repo.md)).
-  A tenant can have any number of **app repos** holding the dev side, and has exactly one **operations repo** holding the ops side, which the tools know as the repo generated from the operations template ([PLX-App](../contracts/app.md)).
-- **App** — one deployable unit satisfying the app contract ([PLX-App](../contracts/app.md)).
-  It lives in an app repo for software the tenant builds, or the operations repo for third-party software the tenant merely operates.
+  A tenant can have any number of **app repos** holding the dev side, and has exactly one **operations repo** holding the ops side, which the tools know as the repo generated from the operations template.
+- **Package** — source under `packages/` of a repo.
+- **App** — a package that runs: it lives under `apps/<app>/`, has exactly one Dockerfile at `apps/<app>/Dockerfile`, and builds exactly one image ([PLX-App](../contracts/app.md)).
+  "App" always means software the tenant builds, and an app belongs to one stack.
+- **Stack** — one compose file of zero or more apps and other services, and the unit of deployment ([PLX-Stack](../contracts/stack.md)).
+  Software the tenant does not build is a stack with zero apps, which pins the images someone else builds.
+- **Environment** — one stack on one host with its full configuration, held in a file beside the stack's compose file ([§ 3 PLX-Stack](../contracts/stack.md)).
+  Its name, such as `production` or `staging`, is one lowercase word without `-`; a stack, its host and every tool treat every environment alike, and no name is special to any of them.
+  A repo declares its environments in its root marker (§ 1.4), and each is deployed from its branch `env/<name>` ([§ 3 PLX-Delivery](../approaches/delivery.md)).
 - **Verb** — a stateless, hand-runnable procedure that does one operational thing, authored portably.
   Ops verbs are commands of `plx`, the published `@plexus-ms/cli` ([PLX-CLI](../approaches/cli.md)); contract verbs are the root mise tasks the repo contract requires.
 - **Mount** — the thin, disposable glue binding a verb or role to an event or state source it does not own: a workflow wrapper on forge events, a tenant playbook on an inventory, a systemd timer on the clock.
@@ -63,10 +69,10 @@ Tenants usually build and ship software:
 IT operations is a layered concern. We are adopting the commonly used language of on-premises, IaaS, PaaS, and SaaS:
 
 - **App/Software layer** — on top of the platform layer, the software a tenant provides as a service and the data it holds.
-  These are the apps the tenant builds in its app repos and the third-party apps it merely operates from its operations repo, each meeting the app contract ([PLX-App](../contracts/app.md)).
+  These are the stacks of a tenant's repos, of the apps the tenant builds and of the software it runs without building, each stack meeting the stack contract ([PLX-Stack](../contracts/stack.md)) and each app the app contract ([PLX-App](../contracts/app.md)).
   It is the equivalent of a tenant being its own SaaS provider, and it is the dev side: everything from the domain core up to the seam where the platform provides the surroundings.
-- **Platform layer** — what makes any existing production host run a tenant's app and provide it as a service: the host baseline, the container engine and proxy, ingress, environment and secrets delivery, applied by the operations repo's playbooks ([PLX-Platform](../approaches/platform.md)).
-  It is the equivalent of a tenant being its own PaaS provider, running the layer between the infrastructure below and the apps above.
+- **Platform layer** — what makes any existing production host run a tenant's stacks and provide them as a service: the host baseline, the container engine and proxy, applied by the operations repo's playbooks to prepare a host for any stack, and ingress, environment and secrets delivery, which the stack playbook applies per environment as it deploys ([PLX-Platform](../approaches/platform.md)).
+  It is the equivalent of a tenant being its own PaaS provider, running the layer between the infrastructure below and the stacks above.
 - **Infrastructure layer** — underneath the platform layer, this is what makes a tenant's hosts exist, reachable, and restorable.
   The hosts are bought from a provider as IaaS (virtualized cloud instances etc.), or built by the tenant on bare metal of its own (on-premises or bare metal rented from a provider, [PLX-Infrastructure](../approaches/infrastructure.md)).
 
@@ -80,10 +86,10 @@ The modules' kind divides them into `contracts/` and `approaches/`.
 
 - A **contract** is the interface at a seam: what the two sides owe each other, so that either side can be replaced without the other noticing.
   It consists of named requirements (below), each saying which side it binds.
-  Contracts are opinionated interfaces, not tool-neutral ones: the repo contract names mise, the app contract names compose, the host contract names Debian.
-  A unit is bound by a contract by being what the contract binds: every repo by the repo contract, every app by the app contract, every tenant by the tenancy contract; no file lists them.
+  Contracts are opinionated interfaces, not tool-neutral ones: the repo contract names mise, the stack contract names compose, the host contract names Debian.
+  A unit is bound by a contract by being what the contract binds: every repo by the repo contract, every app by the app contract, every stack by the stack contract, every tenant by the tenancy contract; no file lists them.
   See the [contracts index](../contracts/index.md) for the table of all seams.
-- A **profile** is a named variant of a contract, and a unit takes exactly one of its contract's profiles: an app is `stateless` or `stateful` ([PLX-App](../contracts/app.md)).
+- A **profile** is a named variant of a contract, and a unit takes exactly one of its contract's profiles: a stack is `stateless` or `stateful` ([PLX-Stack](../contracts/stack.md)).
   A profile is a part of its contract's page, with requirements named under it, and the unit states its profile in its marker (§ 1.4).
 - An **approach** is one way to live on one side of a seam: to provide a contract, to consume it, or to do a side's own job; every module that is not a contract is one.
   It consists of a page that says why and a template that does it, with the tooling the template pins.
@@ -101,12 +107,12 @@ The modules' kind divides them into `contracts/` and `approaches/`.
   A guarantee that one side relies on from an approach on the other side moves into the contract at that seam, and the approach keeps the how.
 
 #### Requirements and checks
-A **requirement** is one obligation, stated on one line of a module page: a blockquoted bullet that opens with the requirement's name in backticks and a colon, as in `` > - `PLX-App/LoopbackPort`: … ``.
-A name has the form `<module>[/<profile>]/<name>`: the module's code, the profile where the requirement belongs to one, and a name of its own, each segment capitalised, as in `PLX-App/LoopbackPort` and `PLX-App/Stateful/MigrateService`.
+A **requirement** is one obligation, stated on one line of a module page: a blockquoted bullet that opens with the requirement's name in backticks and a colon, as in `` > - `PLX-Stack/LoopbackPort`: … ``.
+A name has the form `<module>[/<profile>]/<name>`: the module's code, the profile where the requirement belongs to one, and a name of its own, each segment capitalised, as in `PLX-Stack/LoopbackPort` and `PLX-Stack/Stateful/MigrateService`.
 A requirement is cited by its name, in code and in prose; section numbers cite the prose around it.
 
 A **check** is a test that `plx doctor` runs in a repo for one requirement (§ 13.4).
-Only a requirement on the side of the unit that runs it, the repo or the app, can have one; a requirement that binds the platform, the deployer, an operator or an organisation has none.
+Only a requirement on the side of the unit that runs it, the repo, an app or a stack, can have one; a requirement that binds the platform, the deployer, an operator or an organisation has none.
 Below each block of requirements, the page names those that have a check, and says what the check covers where it covers only part of its requirement; a requirement the page does not name there has no check.
 
 In an approach, what the template does is prose, since the template is how the approach is done.
@@ -142,26 +148,26 @@ The extractor treats that section as prose.
 
 ### § 1.4 The marker
 
-Every repo and every app carries a `PLEXUS.md` marker at its root (`PLX-Repo/Marker`, `PLX-App/Marker`):
+Every repo and every app carries a `PLEXUS.md` marker at its root, and every stack one in its directory (`PLX-Repo/Marker`, `PLX-App/Marker`, `PLX-Stack/Marker`); a stack's, `stack/PLEXUS.md`, reads:
 
 ```markdown
 ---
-templates: [app-nextjs]
-deviations: [PLX-App/Stateful/MigrateService]
-name: shop
+deviations: [PLX-Stack/Stateful/MigrateService]
 profile: stateful
 ---
 
-- Free-form prose: what this app is, how to find your way.
-- `PLX-App/Stateful/MigrateService`: the image migrates its own schema on startup and offers no separate migrate step.
+- Free-form prose: what this stack is, how to find your way.
+- `PLX-Stack/Stateful/MigrateService`: the image migrates its own schema on startup and offers no separate migrate step.
 ```
 
-The frontmatter is the unit's configuration, one flat map, and three of its keys are reserved.
+The frontmatter is the unit's configuration, a map whose values may themselves be structured, and three of its keys are reserved.
 `version` is the Plexus version the repo is on (§ 1.5), and only the repo's root marker carries it: every marker of a repo is rendered at that one version.
 `templates` lists by name the templates the unit is generated from, and so the approaches it takes (§ 1.3).
 `deviations` lists by name the requirements the unit does not meet, and the body gives the reason for each, one bullet per deviation; otherwise the body is free-form prose for humans.
-Every other key is an answer, to a question of a listed template or for a value a listed template reads: `profile`, an app's profile, `stateless` or `stateful`, is one, and `ci_strategy`, where a repo's CI jobs run ([§ 8 PLX-Delivery](../approaches/delivery.md)), another.
-A marker that lists no template is valid, and a third-party app's states its `profile` all the same.
+Every other key is an answer, to a question of a listed template or for a value a listed template reads: `profile`, a stack's profile, `stateless` or `stateful`, is one, and `ci_strategy`, where a repo's CI jobs run ([§ 8 PLX-Delivery](../approaches/delivery.md)), another.
+A marker that lists no template is valid, and a stack's states its `profile` all the same.
+
+An answer may be structured, as is `environments`, the declaration of a repo's environments in its root marker ([§ 3 PLX-Delivery](../approaches/delivery.md)).
 A nested marker's answers are the root marker's plus its own, and a key stands in one of the two only.
 Machine checks read only the frontmatter.
 
@@ -172,8 +178,8 @@ It removes no other key, and leaves every other entry of the frontmatter and the
 `version` is written by `plx new` at birth and by `plx update` afterwards, never by hand.
 `deviations` and the body are the human's alone.
 
-What a unit follows is not listed: a repo is bound by the repo contract and an app by the app contract by being one (§ 1.3); what the marker lists is the templates, and so the approaches, it takes.
-An app is on its repo's Plexus version.
+What a unit follows is not listed: a repo is bound by the repo contract, an app by the app contract and a stack by the stack contract by being one (§ 1.3); what the marker lists is the templates, and so the approaches, it takes.
+An app and a stack are on their repo's Plexus version.
 
 ### § 1.5 Versioning
 
@@ -183,13 +189,14 @@ It names the tested set: the only combination ever validated is the one the main
 Because an unchanged repo still gets the tag, every cross-repo pin can cite the Plexus version and be right by construction.
 A repo is on the version its root marker names in `version` (§ 1.4), and its `plx` pin in `mise.toml` names the same: the pull request by which the repo takes a version moves both (§ 13.3), and `plx doctor` reports a pin that differs (§ 13.4).
 A repo whose markers list no template needs no `version`, and is on the version its `plx` pin names.
+A repo's own version, which it releases from its tags, is another number and is [§ 9 PLX-Delivery](../approaches/delivery.md)'s.
 
 **What is versioned how.**
 Every primitive (§ 1.2) reaches a tenant in one of two ways, and the way decides how it is versioned.
 
 | | Tooling | Libraries |
 |---|---|---|
-| What | The `plexus.*` Ansible collections, the Terraform modules, the reusable workflows, `plx` and `plx-ci`, the shared update-bot preset, the templates. | `@plexus-ms/std`, `@plexus-ms/config`, and over time the application plumbing of § 4.6. |
+| What | The `plexus.*` Ansible collections, the Terraform modules, `plx` and `plx-ci`, the shared update-bot preset, the templates. | `@plexus-ms/std`, `@plexus-ms/config`, and over time the application plumbing of § 4.6. |
 | Where it lives | `tooling`. | `libraries`. |
 | How a tenant consumes it | Around its apps: by tag, by a pin in `mise.toml`, by a template. | Inside its apps: as a dependency in a `package.json`. |
 | Version | The Plexus version, all of it together. | Each package its own semver, by changesets ([§ 5 PLX-Delivery](../approaches/delivery.md)). |
@@ -203,7 +210,7 @@ Two rules keep the line where it is.
 Tooling and libraries meet only through contracts (§ 1.3), never through a shared version number: nothing that carries the Plexus version is a dependency of an app.
 And a repo of its own is warranted only by releases of its own or by a technical necessity; everything else joins `tooling` or `libraries`.
 
-`tooling` carries everything of the first kind: the four `plexus.*` Ansible collections and the Terraform modules, the reusable workflows, the shared update-bot preset, the templates, and the packages `@plexus-ms/cli`, `@plexus-ms/cli-ci`, `@plexus-ms/cli-template` and `@plexus-ms/lib`.
+`tooling` carries everything of the first kind: the four `plexus.*` Ansible collections and the Terraform modules, one reusable workflow, the sweep's ([§ 8 PLX-Delivery](../approaches/delivery.md)), the shared update-bot preset, the templates, and the packages `@plexus-ms/cli`, `@plexus-ms/cli-ci`, `@plexus-ms/cli-template` and `@plexus-ms/lib`.
 The templates ship inside `@plexus-ms/cli`, so that the `plx` a repo pins brings the templates of the version it is on.
 Each collection's `galaxy.yml` version mirrors the tag exactly, and the packages are published to npm at the Plexus version, so that the tools a repo runs and the version it is on are one number.
 The tool that cuts a version, `plx-dev`, lives there too and is never published: the maintainers run it from their `tooling` checkout, so it is always the code at `main` and never a release behind the one it cuts.
@@ -215,7 +222,7 @@ While the Plexus version is `0.x` it promises nothing, and any version can chang
 
 **Cutting a version.**
 The maintainers cut a version when the methodology has moved, with `plx-dev ship` run from their `tooling` checkout over their workspace (`mise ship` there).
-It writes the bookkeeping: every pin that names the Plexus version ([§ 1 PLX-Updates](../approaches/updates.md)), and the version and timestamp in this document's frontmatter (a draft carries `v0` until its first version).
+It writes the bookkeeping: every pin that names the Plexus version, among which is no workflow ref ([§ 1 PLX-Updates](../approaches/updates.md)), and the version and timestamp in this document's frontmatter (a draft carries `v0` until its first version).
 Then it tags and releases the two versioned repos: `tooling` first, whose release publishes its packages, then the compendium once the registry has those packages, since it pins `plx`.
 Every release lists the subjects of the commits since the previous version, so a tenant reads there what a version concerns.
 The step of the number is the maintainers' to choose, and it says how urgently a repo takes the version (§ 13.3).
@@ -249,15 +256,16 @@ The repos that ship the methodology:
 
 | Repo | Offering |
 |---|---|
-| `tooling` | The primitives that run around an app, at the Plexus version, in one repo: the `plexus.*` Ansible collections, one per layer with its playbook (`plexus.host` for the baseline every host gets, `plexus.platform`, `plexus.infrastructure`, `plexus.ci`), and reusable Terraform modules, among them the two that render a runner host's user-data and create one; the thin reusable workflows by which a package repo and an operations repo mount the verbs on the forge; the templates a repo or an app is generated from, under `templates/`; `plx` itself as `@plexus-ms/cli` with `@plexus-ms/lib`, the template engine as `@plexus-ms/cli-template` (`plx-template`), and the CI verbs as `@plexus-ms/cli-ci` (`plx-ci`); `plx-dev`, the unpublished tool that cuts a version; and the shared Renovate preset every Plexus repo extends in one line. |
+| `tooling` | The primitives that run around an app, at the Plexus version, in one repo: the `plexus.*` Ansible collections, one per layer with its playbook (`plexus.host` for the baseline every host gets, `plexus.platform`, `plexus.infrastructure`, `plexus.ci`), and reusable Terraform modules, among them the two that render a runner host's user-data and create one; the templates a repo or an app is generated from, under `templates/`, which render every workflow a repo carries; `plx` itself as `@plexus-ms/cli` with `@plexus-ms/lib`, the template engine as `@plexus-ms/cli-template` (`plx-template`), and the CI verbs as `@plexus-ms/cli-ci` (`plx-ci`); `plx-dev`, the unpublished tool that cuts a version; and the shared Renovate preset every Plexus repo extends in one line. |
 | `libraries` | The primitives an app imports, the published `@plexus-ms/*` libraries for the web/Node/TypeScript world, each on its own semver: the `std` utilities, the shared tool configs `@plexus-ms/config`, and over time the reusable application plumbing that keeps each app's domain core small. |
 | `compendium` | This map, the modules, the manifesto, and the supporting reference docs. |
 
 The templates in `tooling`, from which `plx new` generates a unit and by which `plx update` re-syncs it:
 
 - `repo-turbo`, a tenant app repo: a Turborepo monorepo with `apps/` consuming the packages, or with `publishes_packages` a package repo.
-- `app-nextjs`, a Next.js app inside an app repo: contract-verb scripts, Dockerfile, `compose.yaml` with the contract labels.
-- `repo-operations`, a tenant's operations repo: a thin playbook mounting the platform layer's collection and, on request, one mounting the infrastructure layer's, the Terraform root `ci/` with its task `ci-hosts` for a tenant whose CI runs on runner hosts of its own, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, the `apps/` directory and workflow for third-party apps.
+- `app-nextjs`, a Next.js app inside an app repo: contract-verb scripts and its Dockerfile, and no compose file: its services are in the stack that names its image.
+- `repo-operations`, a tenant's operations repo: a thin playbook mounting the platform layer's collection and, on request, one mounting the infrastructure layer's, the Terraform root `ci/` with its task `ci-hosts` for a tenant whose CI runs on runner hosts of its own, the inventory with the standard groups, the `op://`-pointer env files, the collection pins, and the workflow that deploys, on the branches of the environments the repo declares, the stacks of the software the tenant runs without building it, each of which a person creates from the template `stack`.
+- `stack`, a stack inside a repo: its compose file, its marker and a file for each environment the repo declares, generated once when `plx new` creates it and never re-synced.
 - `e2e-playwright`, an app's end-to-end suite inside an app repo: a workspace package at `e2e/<app>` that starts the app's build output and runs its specs with Playwright ([§ 3 PLX-JS](../approaches/js.md)).
 - `updates`, beside either repo template: the update bot's configuration and the workflow that runs `plx update` ([PLX-Updates](../approaches/updates.md)).
 
@@ -354,7 +362,7 @@ Moving tenants off shared metal can be triggered by a customer with real data-pr
 
 Where the standard picks a vendor today it does so inside a module, as a suggested pragmatic default chosen by the maintainers, which a tenant can substitute by recording the deviation.
 
-A more holistic view on cost and vendor choice across the whole stack may follow in the future, but tenants will have vastly different needs and budgets.
+A more holistic view on cost and vendor choice across every layer may follow in the future, but tenants will have vastly different needs and budgets.
 
 
 ## § 3 Shared services
@@ -368,7 +376,7 @@ The platform's host baseline gives each human admin a personal account with key-
 
 The forge org governs code access ([§ 3 PLX-Tenancy](../contracts/tenancy.md)).
 
-Identity providers for the organisation's people and apps are operated as third-party apps today and have no dedicated module.
+Identity providers for the organisation's people and apps are run as stacks of software the tenant does not build, and have no dedicated module.
 
 More approaches to identity and access may follow in the future.
 
@@ -376,7 +384,7 @@ More approaches to identity and access may follow in the future.
 
 Every module that needs a secret assumes one secrets vault per tenant, as the tenant is the trust boundary.
 
-Today the standard assumes an external secrets service, with 1Password as a suggested default, reachable by a CLI that resolves `op://`-style pointers; [PLX-Secrets](../approaches/secrets.md) is how the platform consumes it.
+Today the standard assumes an external secrets service, with 1Password as a suggested default, reachable by a CLI that resolves `op://`-style pointers; [PLX-Secrets](../approaches/secrets.md) is how the platform and the deploy consume it.
 
 More approaches to secrets management and more services may follow in the future.
 
@@ -384,7 +392,7 @@ More approaches to secrets management and more services may follow in the future
 
 Not covered yet.
 
-A public host is deployment substance bound to an app in the tenant's inventory ([PLX-Ingress](../approaches/ingress.md)); how the DNS zone itself is held, delegated, and changed is still to be decided.
+A hostname is deployment substance, named in an environment's file and routed by the proxy of the environment's host ([PLX-Ingress](../approaches/ingress.md)); how the DNS zone itself is held, delegated, and changed is still to be decided.
 
 Approaches on DNS and domain management with a focus on bringing DNS state into Git and managing it IaC-style will follow in the future.
 
@@ -403,14 +411,14 @@ Everything a repo does before an artifact exists: the one way to run it, the too
 
 A marker, mise and hk as the one executable answer to "how do I run you", and the six standard verbs `dev`, `build`, `check`, `test`, `e2e` and `publish`, each answering from a fresh checkout, `publish` once `build` has passed in it, and none required to do work.
 `check`, `test`, `build`, `e2e` and `publish` are an order of gates that the mise tasks and the pipeline keep: `test` runs `check` first, and a push runs both.
-Deploying is no verb of a repo but a command of `plx`, the same for every repo ([§ 6 PLX-Delivery](../approaches/delivery.md)).
+Deploying, promoting and releasing are no verbs of a repo but commands of `plx`, the same for every repo ([§ 2 PLX-Repo](../contracts/repo.md), [PLX-Delivery](../approaches/delivery.md)).
 [PLX-Repo](../contracts/repo.md) is the contract every other repo- and app-level module depends on.
 
 ### § 4.2 Toolchains
 
-The incantations behind the verbs, one module per stack.
+The incantations behind the verbs, one module per ecosystem.
 JS/TS is specified: pnpm workspace plus Turborepo, node pinned once, dev tools as devDependencies, Biome ([PLX-JS](../approaches/js.md)).
-Other stacks take the repo contract with a toolchain module still to be written.
+Other ecosystems take the repo contract with a toolchain module still to be written.
 
 More toolchain modules may follow in the future.
 
@@ -438,7 +446,8 @@ More approaches to testing will follow in the future.
 ### § 4.5 Local environment
 
 Not covered beyond the verb.
-`dev` takes a fresh checkout to a running development environment, and the app's `compose.yaml` runs identically in development with a local `.env` ([§ 3 PLX-App](../contracts/app.md)); development-only services next to it are each app's business today.
+`dev` takes a fresh checkout to a running development environment.
+What a developer runs with Compose is a stack's `compose.dev.yaml`, the services the stack needs locally, and nothing that deploys reads it; the stack's `compose.yaml` is what is deployed and is not run in development ([§ 2 PLX-Stack](../contracts/stack.md)).
 A development machine shares the results of `check` and `test` with CI through the tenant's shared Turbo cache, and never those of `build` and `e2e` ([§ 8 PLX-Delivery](../approaches/delivery.md)).
 
 More approaches to local development environment standardization may follow in the future.
@@ -462,18 +471,18 @@ Approaches to coding agents will follow in the future.
 
 ## § 5 Application
 
-The seam between dev and ops, made explicit as a contract every app satisfies in one of its profiles.
+The seam between dev and ops, made explicit as two contracts: what an app owes the pipeline that makes its image, and what a stack, the unit of deployment, and the host owe each other in one of the stack's profiles.
 
 ### § 5.1 App contract
 
-What the platform relies on for every app: run shape in a compose file, environment through two files, one HTTP port on loopback, a healthcheck in the compose file, logs on stdout.
-An app the tenant builds adds a Dockerfile; every app reaches the platform through a pipeline of the verbs.
-[§§ 1 to 7 PLX-App](../contracts/app.md).
+What the pipeline relies on for every app: a workspace package under `apps/<app>/` with a marker, one Dockerfile at `apps/<app>/Dockerfile`, one image named by its commit and carrying its version, its build commit and its build hash, logs on stdout, and a pipeline of the verbs.
+How an app runs is its stack's (§ 5.4).
+[PLX-App](../contracts/app.md).
 
 ### § 5.2 Profiles
 
-Every app takes exactly one profile of the app contract and names it in its marker.
-`stateless` is for apps holding no state ([§ 8 PLX-App](../contracts/app.md)); `stateful` is for apps with data services of their own, with backup labels, an idempotent one-shot `migrate`, expand/contract discipline, and a seed entry point ([§ 9 PLX-App](../contracts/app.md)).
+Every stack takes exactly one profile of the stack contract and names it in its marker.
+`stateless` is for stacks holding no state ([§ 8 PLX-Stack](../contracts/stack.md)); `stateful` is for stacks with data services of their own, with backup labels, an idempotent one-shot `migrate`, expand/contract discipline, and a seed entry point ([§ 9 PLX-Stack](../contracts/stack.md)).
 Further profiles append here as they are needed.
 
 ### § 5.3 Background jobs
@@ -486,32 +495,40 @@ If reached, a single vanilla shared instance is preferred over a fork.
 
 More approaches to background jobs and centralized orchestration may follow in the future.
 
+### § 5.4 Stack contract
+
+What a stack and the host the platform prepared owe each other.
+A stack is one compose file of zero or more apps and other services, at `stack/compose.yaml`, named for the repo, or `stacks/<stack>/compose.yaml`, named for its directory, with a marker naming its profile, and it is the unit of deployment.
+Its compose file names each app's image with one shared tag, loads the environment from two files, publishes at most one HTTP port on loopback, and declares the healthchecks the deploy waits for.
+Each environment of a stack is a file beside its compose file, naming its host, its hostname, its values and pointers to its secrets.
+It lives in `/opt/stacks/<stack>-<environment>/` on a host the platform prepared for any stack, where the deploy writes the environment's files, its port and its route, and the compose file with every app's image pinned by digest.
+[PLX-Stack](../contracts/stack.md).
+
 
 ## § 6 Delivery
 
-From a tested commit to a running container or a published package: one job of the repo's verbs and one of the deploy verb, the workflows that mount them, where they run and the caches they share, branches and promotion, and what happens when a deploy fails.
+From a tested commit to a running container or a published package: one job of the repo's verbs and one of the deploy verb, the workflows that mount them, where they run and the caches they share, branches and promotion, what happens when a deploy fails, and a repo's version.
 One module covers the span, [PLX-Delivery](../approaches/delivery.md); the subsections below point into it.
 
 ### § 6.1 Branch model
 
-`main`→prod, `develop`→staging, an app's image keyed by SHA, hotfixes back-merge immediately, no changesets in app repos.
+`main` is every repo's default branch, where every change lands.
+A repo with stacks declares its environments in its root marker, each with the branch it promotes from, and each has its branch `env/<name>`, which only fast-forwards and takes no commit of its own.
+The pipeline that builds, makes images and deploys runs on those branches alone, and packages are published from `main`; no changesets in app repos.
 [§ 3 PLX-Delivery](../approaches/delivery.md).
-
-Deferred: whether an app repo's branch names must match the environment names of its records ([PLX-Environment](../contracts/environment.md)), so that a branch and its environment have one name.
-Until then the deploy verb maps `main` to `production` and `develop` to `staging`, in one place.
-Revisited when a second tenant runs the environment record, which is also when PLX-Environment is promoted.
 
 ### § 6.2 Deployment and promotion
 
-The app is the unit of deployment, the repo the unit of promotion: a merge builds exactly the apps whose sources changed and restarts only those whose image or compose file changed, and promotion is the whole repo, never selective.
+The stack is the unit of deployment, the repo the unit of promotion: a push to an environment's branch builds exactly the apps whose sources changed, deploys every stack of the repo that has a file for the environment, and restarts only the services whose image or configuration changed.
+Promotion fast-forwards an environment's branch to its declared source, by `plx promote` or by the environment's own workflow after a green run on the source, and it is the whole repo, never selective.
 [§ 3 PLX-Delivery](../approaches/delivery.md).
 
 ### § 6.3 Verbs, workflows and the pipeline
 
 Two jobs: `repo` runs the repo's verbs `test`, `build`, `e2e` and `publish` in one checkout, in that order, and `deploy` runs the deploy verb, a command of `plx`.
-A workflow is the occasion that mounts them, `on_commit`, `on_pr` and `on_push`: `test` on every commit, through `e2e` on every pull request, through `publish` and then `deploy` on the environment branches.
-An app repo's workflows are rendered in full by its template, and Turbo decides inside the job what runs and what is replayed.
-An app's image is a copy of its build output, made after `e2e` has passed and once per content, keyed by the hash of its build, and deployed from the registry on promotion; that it was tested follows from the order of the steps.
+A workflow is the occasion that mounts them, and an app repo has `on_commit` and `on_pr`, `on_push` where it declares an environment, and one more per environment that promotes itself: `test` on every push to a branch that is no environment's, `main` among them, through `e2e` on every pull request, through `publish` and then `deploy` on a push to a declared `env/<name>`.
+Every repo's workflows are rendered in full by its templates, and Turbo decides inside the job what runs and what is replayed; an operations repo deploys its stacks in one job `deploy` as well.
+An app's image is a copy of its build output, made after `e2e` has passed, built once per content and keyed by the hash of its build and its version, and deployed from the registry on promotion; that it was tested follows from the order of the steps.
 Turbo's remote caches replay a task whose inputs did not change: a shared one for `check` and `test` that development machines write as well, and a trusted one for `build` and `e2e` that only CI writes.
 The forge holds the runs and schedules the jobs, so no tenant operates a CI control plane; a tenant may operate the machines the jobs run on.
 [§§ 1 and 2 PLX-Delivery](../approaches/delivery.md).
@@ -519,13 +536,14 @@ Where the jobs run, the forge's runners or slots on runner hosts of the tenant's
 
 ### § 6.4 Deploy semantics
 
-Render the compose file with the image pinned, pull, migrate, swap, up, wait for the healthcheck, roll back on failure, store nothing.
-Nothing starts an image before its staging deploy, so the deploy's healthcheck and rollback are the image's first check.
-[§ 6 PLX-Delivery](../approaches/delivery.md), prose, since the tooling does it, with the fence around the verb.
+`plx deploy` renders each stack's compose file with every app's image pinned by digest and hands it with the environment's file to the stack playbook, which writes the environment's files, its port and its route and the compose file into the environment's directory on the host, pulls, migrates, brings the stack up, waits for every healthcheck, restores the previous files on failure, and stores nothing.
+A deploy reads only its own repo.
+Nothing starts an image before its first deploy, so the deploy's healthcheck and rollback are the image's first check.
+[§ 6 PLX-Delivery](../approaches/delivery.md), prose, since the tooling does it, with the fence around the verb; what the deployer owes a stack is [§§ 6 and 7 PLX-Stack](../contracts/stack.md).
 
 ### § 6.5 Failed deploys and recovery
 
-A red staging deploy parks promotion; recovery is a re-run of the failed job or a hand-run verb, never an empty commit.
+A red run on an environment's branch parks the promotion of every environment that promotes from it; recovery is a re-run of the failed job or a hand-run verb, never an empty commit.
 [§ 7 PLX-Delivery](../approaches/delivery.md).
 
 ### § 6.6 Publishing libraries
@@ -535,7 +553,7 @@ Trunk-based, versioned by changesets, published token-less through OIDC trusted 
 
 ### § 6.7 Image registry
 
-Images live in the tenant's forge registry alone, each under its commit and under the hash of its build, by which a run finds an image it need not build again.
+Images live in the tenant's forge registry alone, each under its commit, and under the hash of its build and its version, by which a run finds an image it need not build again.
 [§§ 4 and 8 PLX-Delivery](../approaches/delivery.md).
 
 Images are published for one platform, amd64.
@@ -546,20 +564,31 @@ It would be a workflow change, a per-platform matrix on native runners plus a ma
 
 Not covered yet.
 
-A single staging per app covers most of the value.
+A single shared environment per stack that changes pass through before the others covers most of the value.
 Deferred: environments per pull request, revisited when a product has real customers.
 
 ### § 6.9 Zero-downtime deploys
 
 Not covered yet.
 
-The deploy verb re-creates containers in place and accepts seconds of downtime per deploy ([§ 6 PLX-Delivery](../approaches/delivery.md)).
+The deploy re-creates in place the containers whose image or configuration changed, and accepts seconds of downtime for each ([§ 6 PLX-Delivery](../approaches/delivery.md)).
 
-Deferred: blue-green or rolling deploys, revisited when an app has traffic for which a blink is a real cost; whatever the answer, it stays a verb, not a reconciler.
+Deferred: blue-green or rolling deploys, revisited when a stack has traffic for which a blink is a real cost; whatever the answer, it stays a verb, not a reconciler.
 
 ### § 6.10 Display versions
 
-Not covered: an app is known by the commit it was deployed from ([§ 6 PLX-Delivery](../approaches/delivery.md)).
+An app knows its version, the commit its image was built from and the hash of that build from three variables its image carries, and from nothing else: the deploy hands a container none ([§ 10 PLX-App](../contracts/app.md)).
+The version is the repo's, from its tags (§ 6.11).
+
+
+### § 6.11 Versions and releases
+
+A repo's version is a plain semver git tag, and the version of a commit is the highest one reachable from it; no file holds it, and it is not the Plexus version the repo is on (§ 1.5).
+`plx release` tags `main` with the next version and creates its release on the forge, and moves no branch and starts no deploy; a version reaches an environment when its branch is promoted to the tagged commit or a later one, so a person releases, then promotes.
+Every app's image carries its version, and a new version gives an image the version without building its content again.
+[§ 9 PLX-Delivery](../approaches/delivery.md).
+
+Deferred: immutable releases of a repo's own versions, which are ordinary releases on the forge; no trigger is decided.
 
 
 ## § 7 Platform
@@ -579,12 +608,12 @@ Packages and system activity record, personal admins, unattended security upgrad
 
 ### § 7.3 Ingress
 
-The proxy's routes are rendered from the app record, public host to loopback port; the proxy is the substitutable piece, and it refuses `/healthz` from outside for every app.
+Each environment's route is a fragment the stack playbook writes, its hostname to its loopback port, and a hostname belongs to one environment; the proxy is the substitutable piece, and it refuses `/healthz` from outside for every route.
 [PLX-Ingress](../approaches/ingress.md).
 
-### § 7.4 App environment and secrets delivery
+### § 7.4 Environment and secrets delivery
 
-Git holds `op://` pointers, the platform playbook resolves them into `.env.secret` on the host and re-creates the containers whose environment changed; the deploy verb never touches a secret.
+Git holds `op://` pointers in each environment's file, and the deployer resolves them where it runs into `.env.secret` on the host; the deploy job reads the deploy key and those secrets with the credential of the tenant's CI vault, the token or a slot's Connect server, with the trade-offs that module states.
 [PLX-Secrets](../approaches/secrets.md).
 
 ### § 7.5 Scheduling
@@ -597,12 +626,12 @@ A [note](../approaches/scheduling.md) until the mechanism ships.
 Unattended security upgrades on, every other host change a supervised act, until patch drift is visible enough for an honest policy.
 A [note](../approaches/host-lifecycle.md) until a policy exists that a role enforces.
 
-### § 7.7 App record and lifecycle
+### § 7.7 Environments and the prepared host
 
-One inventory record per app and environment binds name, source repo, host, loopback port, and values.
-The platform playbook lays out the deployment's directory under the deploy root, writes `.env` from the record, and pulls and starts what the deploy verb has placed.
-[§ 3 PLX-Platform](../approaches/platform.md).
-The record is also what a deploy reads to find its target, which makes it a contract between the deployer and the platform: [PLX-Environment](../contracts/environment.md), at candidate maturity.
+An environment is a file beside its stack naming its host, its hostname, its values and its secret pointers ([§ 3 PLX-Stack](../contracts/stack.md)), and a deploy reads it from its own repo.
+The platform playbook prepares a host for any stack and knows none: the deploy user, `/opt/stacks`, a directory of route fragments, and one rule that reloads the proxy.
+The stack playbook lays out the environment's directory, `/opt/stacks/<stack>-<environment>/`, allocates its loopback port on the host, writes its files and its route, and deploys it; it ships in the same collection, and the deployer runs it.
+[§ 3 PLX-Platform](../approaches/platform.md), which also states what a deploy key can do on its host.
 
 
 ## § 8 Infrastructure
@@ -669,7 +698,7 @@ Immutable, provenance-attested packages, movable tags named as the accepted edge
 ### § 10.3 Network isolation
 
 Not covered beyond tenancy.
-Tenants are separated by hypervisor and never share a VM ([§ 4 PLX-Tenancy](../contracts/tenancy.md)); apps publish to loopback only and reach the world through the proxy ([`PLX-App/LoopbackPort`](../contracts/app.md)); isolation between guests of one hypervisor is still to be written.
+Tenants are separated by hypervisor and never share a VM ([§ 4 PLX-Tenancy](../contracts/tenancy.md)); stacks publish to loopback only and reach the world through the proxy ([`PLX-Stack/LoopbackPort`](../contracts/stack.md)); isolation between guests of one hypervisor is still to be written.
 
 ### § 10.4 Vulnerabilities
 
@@ -687,28 +716,30 @@ What survives a lost host, a bad release, or a mistake: backups, restores, and h
 
 ### § 11.1 Backups per service
 
-Per-service dumps discovered from `plexus.backup` labels, an off-site repository, a hand-runnable restore verb.
-Designed and not yet shipped: [backups per service](../approaches/backup.md) is a note until the handlers exist.
+A timer on each host dumps every data service that carries a `plexus.backup` label, reads the dump back, backs it up to an off-site repository of the environment's own and keeps copies on the host; a stack is covered by carrying the label.
+Databases only: a stack's volumes of files rest on § 11.2, and a restore is done by hand.
+[PLX-Backup](../approaches/backup.md), at candidate maturity; the label is [`PLX-Stack/Stateful/BackupLabel`](../contracts/stack.md).
 
 ### § 11.2 Backups of whole machines
 
-The infrastructure layer's backup server takes every guest, encrypted, pruned and verified on its own schedule, with an off-site copy; what covers a tenant's data until § 11.1 ships.
+The infrastructure layer's backup server takes every guest, encrypted, pruned and verified on its own schedule, with an off-site copy; it restores a host, where § 11.1 restores one environment's data.
 [§ 3 PLX-Infrastructure](../approaches/infrastructure.md).
 
 ### § 11.3 Restore testing
 
-Untested backups are not backups: a new backup path passes one end-to-end restore before it is relied upon, and a scheduled restore test raises its own missed-job alert.
-Stated in the [backups note](../approaches/backup.md); the tenant running whole-machine backups drills restores by hand today.
+Untested backups are not backups: a new backup path passes one end-to-end restore before it is relied upon.
+A restore verb and a scheduled restore test that raises its own missed-job alert are not shipped, so both drills, of a service's dump and of a whole machine, are a person's today.
+[§ 3 PLX-Backup](../approaches/backup.md).
 
 ### § 11.4 Disaster recovery
 
 Not covered yet.
-A stateless app is reconstructable from git and the registry; a host from the playbooks; data from § 11.1 or § 11.2; what the ordered procedure for a whole tenant looks like is still to be written.
+A stateless stack is reconstructable from git and the registry; a host from the playbooks; data from § 11.1 or § 11.2; what the ordered procedure for a whole tenant looks like is still to be written.
 
 ### § 11.5 Operating databases
 
 Not covered yet.
-The stateful profile defaults to one database container per app that dies with it ([`PLX-App/Stateful/OwnDatabase`](../contracts/app.md)); upgrades of the engine, tuning, and when a shared instance is warranted are still to be written.
+The stateful profile defaults to one database container per stack that dies with it ([`PLX-Stack/Stateful/OwnDatabase`](../contracts/stack.md)); upgrades of the engine, tuning, and when a shared instance is warranted are still to be written.
 
 ### § 11.6 Retention and deletion
 
@@ -743,8 +774,8 @@ Today a failed deploy alerts as the failing CI job, hosts mail failed units to a
 ### § 12.5 Uptime
 
 Not covered yet.
-An app's healthcheck is declared in its compose file and run by the container engine on the host ([`PLX-App/Healthcheck`](../contracts/app.md)), and the proxy refuses `/healthz` from outside ([PLX-Ingress](../approaches/ingress.md)).
-What an external monitor watches, and how it learns that an app is down, is still to be written.
+A stack's healthchecks are declared in its compose file and run by the container engine on the host ([`PLX-Stack/Healthcheck`](../contracts/stack.md)), and the proxy refuses `/healthz` from outside ([PLX-Ingress](../approaches/ingress.md)).
+What an external monitor watches, and how it learns that a stack is down, is still to be written.
 
 ### § 12.6 Capacity
 
@@ -759,7 +790,7 @@ Keeping every consumer current with the decisions made once upstream.
 
 ### § 13.1 Propagation as versioned dependency
 
-A shared thing crosses a repo boundary only as a published, versioned artifact: packages, the workflow and verbs by version tag, the collection by version tag; consumers extend and override at the edge, never fork the base.
+A shared thing crosses a repo boundary only as a published, versioned artifact: packages, the verbs by the `plx` and `plx-ci` pins, the collections and the Terraform modules by version tag; consumers extend and override at the edge, never fork the base.
 [§ 1 PLX-Updates](../approaches/updates.md).
 
 ### § 13.2 Update bot
@@ -779,13 +810,13 @@ It would be piloted first in `plexus-ms`, whose repos are public and run on the 
 ### § 13.3 Templates and re-sync
 
 What cannot be a dependency arrives through a template and is re-synced by a three-way merge, as a pull request the repo opens for itself from its own CI (`plx update`, mounted by the template `updates`); the three scaffolding tiers decide where a new artifact goes.
-The templates are rendered from the answers in the markers (§ 1.4): `plx new` creates a repo or an app, `plx update` merges what changed between the render of the version a repo is on and the render of the one it takes, and `plx apply` brings a repo's files in line after a marker was edited by hand.
+The templates are rendered from the answers in the markers (§ 1.4): `plx new` creates a repo, an app or a stack, the files of a stack generated once and never re-synced, `plx update` merges what changed between the render of the version a repo is on and the render of the one it takes, and `plx apply` brings a repo's files in line after a marker was edited by hand.
 The template engine, `plx-template`, renders and merges and knows nothing of Plexus, so an update can also be done by hand in its two verbs.
 A repo takes a version by the step of its number and its own schedule, and rests on the one it has in between ([§ 3 PLX-Updates](../approaches/updates.md)).
 
 ### § 13.4 The repo's checks
 
-`plx doctor` is a hand-runnable verb run in a repo: it runs the checks of the requirements that bind the repo and its apps (§ 1.3) and prints each that fails; it fixes nothing.
+`plx doctor` is a hand-runnable verb run in a repo: it runs the checks of the requirements that bind the repo, its apps and its stacks (§ 1.3) and prints each that fails; it fixes nothing.
 Beside the checks it reports every tracked file that holds a conflict marker as a failure; that belongs to no requirement, and no deviation silences it ([§ 3 PLX-Updates](../approaches/updates.md)).
 It needs no compendium checkout: the checks travel with the `plx` the repo pins, so a repo is checked against the version it is on.
 Which version that is, the root marker names, and the `plx` pin with it (§ 1.5); whether to take a newer one is § 13.3's question, not a finding of the checks.
@@ -794,8 +825,8 @@ Also of no requirement, it checks the markers as configuration (§ 1.4): the roo
 ### § 13.5 Tooling
 
 The verbs of a tenant repo and of an operator of many repos are commands of `plx`, the published `@plexus-ms/cli`.
-They are the workspace map, the repo's checks (§ 13.4), a repo or an app created from templates, a repo's files brought in line with its markers, a repo's pull of a version and its loop over many repos (§ 13.3), the requirements check (§ 1.8), the changeset a bump owes, and `deploy-targets` and `deploy`.
+They are the workspace map, the repo's checks (§ 13.4), a repo or an app created from templates, a repo's files brought in line with its markers, a repo's pull of a version and its loop over many repos (§ 13.3), the requirements check (§ 1.8), the changeset a bump owes, and `deploy`, `promote` and `release` (§ 6).
 What a job of § 6.3 needs beyond the repo's verbs, preparing itself and making an image, is in `plx-ci` beside it, and the template engine is `plx-template`, a tool of its own that `plx` renders and merges with.
-A tenant repo pins the tools in its `mise.toml` at the Plexus version, written by the version, and its CI runs those pins.
-Cutting a version (§ 1.5) is the upstream's alone and is not in any published tool.
+A tenant repo pins the tools in its `mise.toml` at the Plexus version, written by the version, and its CI runs those pins, but for a job `deploy`, which installs them itself at the same version.
+Cutting a Plexus version (§ 1.5) is the upstream's alone and is not in any published tool.
 [PLX-CLI](../approaches/cli.md) is the module: why the tool replaced the scripts, what it must not become, and the verbs still to be written.

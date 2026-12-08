@@ -60,7 +60,7 @@ The role creates each of these resources when missing and updates it when the in
 Two things are made by hand, once, because they must only ever exist in the vault and on the hosts that use them.
 One is a client's API token, generated on the server after the first run and stored in the vault; the other is the backup encryption key, created on the hypervisor and stored in the vault with a paper copy.
 The roles' defaults spell out both commands.
-Together with an off-site copy, this is the whole-machine backup path that covers a tenant's data until [backups per service](backup.md) ship.
+Together with an off-site copy, this is the whole-machine backup path, which restores a host; the per-service backup beside it restores one environment's data ([PLX-Backup](backup.md)).
 
 The ingress VM holds the one public IPv4 address, routes inbound TCP to the tenant VMs on an internal bridge, and is their gateway and NAT for outbound traffic.
 It terminates nothing: 443 is routed by TLS SNI and 80 by the Host header, so every tenant VM keeps its own Caddy and certificates ([PLX-Ingress](ingress.md)), and the PROXY protocol carries the real peer to them.

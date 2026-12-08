@@ -10,7 +10,7 @@ order: 16
 ---
 
 [PLX-Repo](../contracts/repo.md) names six verbs and says nothing about what runs behind them.
-This module is the arrangement behind them for one stack, JS/TS, the first toolchain the standard has specified.
+This module is the arrangement behind them for one ecosystem, JS/TS, the first toolchain the standard has specified.
 A Python or Go repo takes the same repo contract with a toolchain module of its own, when one is written.
 
 
@@ -51,8 +51,8 @@ Formatting and linting is Biome, called directly and not through Turbo: repo-wid
 Biome is pinned exactly, because a formatter's minor release can reformat the repo, for instance by formatting a file type it left alone before.
 The update bot proposes the bump, and the lint in CI decides whether it merges.
 `biome.json` names its schema by the installed package's path, so the schema follows the pin and carries no version of its own.
-The app contract names no stack, so where it asks a stateful app for a `seed` entry point (`PLX-App/Stateful/Seed`), this toolchain spells it.
-It is a `seed` script in the app's `package.json`, run by a developer against a fresh database and never by the deploy verb.
+The stack contract names no toolchain, so where it asks a stateful stack for a `seed` entry point (`PLX-Stack/Stateful/Seed`), this toolchain spells it.
+It is a `seed` script in the `package.json` of the app whose image the stack's `migrate` runs, run by a developer against a fresh database and never by the deploy.
 An app from `app-nextjs` runs its tests with `node --test`, which runs no `.tsx` file and resolves no `@/` import; an app with such tests names its own runner in its `test` script.
 The concrete arrangement, the `mise.toml`, `turbo.json`, root `package.json`, hook config, Dockerfile, is not restated here.
 The template ships it ([PLX-Updates](updates.md)), and staying current with the template *is* the conformant arrangement.
@@ -63,15 +63,18 @@ The template ships it ([PLX-Updates](updates.md)), and staying current with the 
 > - `PLX-JS/SourcePackages`: In an app repo, a workspace package that is not an app MUST NOT have a `build` script, and every entry point its `package.json` names in `exports`, `main` or `types` MUST be a source file of the package.
 
 The requirement binds whoever adds a package to an app repo; only apps build there.
-Each verb delegates to the Turbo task of its name, and `turbo.json` holds one rule for the edges between tasks, with one exception: a task depends on another when it needs that task's output, and a suite's `check` also follows the checks of what it imports (§ 3).
+Each verb delegates to the Turbo task of its name, and `turbo.json` holds one rule for the edges between tasks: a task depends on another when it needs that task's output, or, for `check` and `test` in an app repo, when its verdict depends on source it does not hold itself.
 In an app repo a package's source is what the apps compile, so `check` and `test` depend on no build, and the shared cache that holds them holds no build output ([§ 8 PLX-Delivery](delivery.md)).
+Each depends instead on its own project's `transit`, a task that runs nothing, has no outputs, and depends on the `transit` of every workspace package the project imports; no project has a script of that name, which would run with its `check` and `test`.
+The transit carries the source of what a project imports as a hash and nothing else: the hash of `check` and `test` moves with every package the project imports, directly or through another, and neither waits for a build or for another project's `check`.
+That matters because a pass on one machine is replayed on every other through the shared cache, so the hash must move with everything the check read, or a stale pass would be replayed everywhere for as long as the project's own files stand still.
 In a package repo a package's `dist/` is a build product and never a commit, so `check` and `test` there depend on `^build`, the builds of the workspace packages they import; that is what makes every verb answerable from a fresh checkout.
 `build` depends on `^build` in both, which in an app repo finds no package to build.
 `e2e` depends on the build of the app it tests, which a suite reaches as a workspace dependency (§ 3).
-In an app repo `publish` depends on the `build` of the same project and on nothing else, is never cached, and runs each app's `publish` script, which makes the app's image ([§ 4 PLX-Delivery](delivery.md)); a package repo's `publish` is no Turbo task (§ 1).
+In an app repo `publish` depends on the `build` of the same project and on nothing else, is never cached, and runs the `publish` script of each project that has one, which an app from `app-nextjs` has none of: the apps' images are made after Turbo's run, outside it ([§ 4 PLX-Delivery](delivery.md)); a package repo's `publish` is no Turbo task (§ 1).
 No task depends on another to keep an order of gates: `test` does not depend on `check`, and `e2e` not on `test`.
 That order is the mise tasks' and the workflows' ([§ 3 PLX-Repo](../contracts/repo.md)), because a task's hash takes in the hashes of the tasks it depends on: `test` on `build` would put the app's platform into the hash of `test`, and a pass on one platform would no longer count on another.
-Each verb is its own `turbo run`, since a cache setting holds for a whole invocation, and `check` and `test` never share a run with `build`, `e2e` and `publish`, which read and write another cache; the tasks run Turbo through the rendered script `turbow`, which names the cache a verb may use ([§ 8 PLX-Delivery](delivery.md)).
+A cache setting holds for a whole `turbo run`, so the tasks run Turbo through the rendered script `turbow`, which names the cache a verb may use, and `check` and `test` never share a run with `build`, `e2e` and `publish`, which read and write another cache ([§ 8 PLX-Delivery](delivery.md)).
 
 A task's hash is what the caches key it by, so what enters it is chosen task by task.
 Test files are not inputs of `build`: the root `turbo.json` takes them out of its `inputs` by their names and directories, so a change to a test alone rebuilds nothing and deploys nothing.
@@ -81,7 +84,7 @@ An app's `build` carries the operating system and the architecture in its hash, 
 Package builds, `check` and `test` do not carry it, and a result of theirs counts on every platform.
 A variable that changes what is tested is declared in a task's `env`, so it enters the hash; `passThroughEnv` holds only variables that do not, such as `CI`, which no test may read to change what it tests.
 An app's own `turbo.json` extends the root's and restates what it changes; an `env` it writes starts with `$TURBO_EXTENDS$`, without which it would replace the root's list.
-The build ID of an app from `app-nextjs` is the hash of its `build` task, which Turbo hands the task as `TURBO_HASH`, so a build run outside `mise build` fails rather than produce an output no hash names, and `publish` reads the hash from the output to name the image.
+The build ID of an app from `app-nextjs` is the hash of its `build` task, which Turbo hands the task as `TURBO_HASH`, so a build run outside `mise build` fails rather than produce an output no hash names; the image's key is the same hash, which `plx-ci image` asks Turbo for and does not read from the output ([§ 4 PLX-Delivery](delivery.md)).
 
 
 ## § 3 E2E suites
@@ -90,7 +93,7 @@ An app's end-to-end suite is a workspace package of its own at `e2e/<app>`, gene
 The suite's package, `<app>-e2e`, lists the app as a workspace dependency and has two scripts, `check` and `e2e`; `mise e2e <app>` reaches it by the app's name.
 Its `check` type-checks the specs, `setup.ts`, `run.ts` and what they import of the app, and the root `check` runs it with every other; it needs no built app.
 The suite's `tsconfig.json` extends the app's own `tsconfig.json` through the suite's workspace link to the app and sets only what is the suite's, so the check reads the app's code with the app's aliases, target and other compiler options, and the specs meet the app's own compiler settings.
-Its own `turbo.json` makes its `check` depend on the `check` of its dependencies, so that its hash moves with the app's source, and its `test` on nothing; neither builds an app, and its `e2e` keeps the root's dependency on the app's build.
+The suite has no `turbo.json` of its own: its `check` follows the app's source through the root's rule of § 2, as every project's does, and builds no app, and its `e2e` keeps the root's dependency on the app's build.
 Turbo builds the app first, through that dependency, and the suite's script itself fails when the output is missing rather than build it.
 The suite's generated `setup.ts` finds the app's directory in `node_modules`, as Node finds a package, and starts the app as its image runs it, a copy of the build output as the standalone server, never `next start` or the development server, and before it what the app's run needs: for an app with a `migrate` or a `seed` script, a throwaway PostgreSQL (§ 4), whose address it hands to the app and the specs as `DATABASE_URL`; comments through the file say each step.
 What else the app's run needs is said in `run.ts`, which is the repo's own like the specs and which `setup.ts` calls once the server's port is picked: environment for migrate, seed, the server, every further process and the specs; environment for the server alone; settings of the PostgreSQL server; and further processes started from the same output on ports of their own.

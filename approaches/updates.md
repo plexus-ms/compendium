@@ -16,7 +16,7 @@ This module is the third step: how a change made once upstream reaches every ten
 A repo takes this approach by listing the template `updates` in its root marker beside its repo template, `repo-turbo` or `repo-operations`; a repo may go without it.
 Such a repo still owes an update bot (`PLX-Updates/UpdateBot`), and takes a version only where it mounts `plx update` itself or runs it by hand (§ 3).
 `updates` gives the repo `renovate.json`, the update bot's configuration (§ 2), and `plx-update.yml`, the workflow that runs `plx update` (§ 3), and asks `pr_reviewers` and `update_max_age`.
-It reads `ci_strategy` from the repo template, and `publishes_packages` and `private_packages_scope` where the repo template asks them; where no template does, the repo publishes no package and installs no private one.
+It reads `ci_strategy` from the repo template, and `publishes_packages`, `private_packages_scope` and `ci_service_account` where the repo template asks them; where no template does, the repo publishes no package, installs no private one, and hands its jobs the service account token.
 
 
 ## § 1 Versioned dependency
@@ -35,14 +35,15 @@ Across tenants, only upstream methodology travels.
 Anything that can live behind a stable interface propagates as a versioned dependency:
 
 - the `@plexus-ms/*` packages, extended in one line;
-- the reusable workflows of package and operations repos, by the version tag of `tooling`, and the verbs every workflow mounts, by the `plx` published from it;
+- the verbs every workflow mounts, by the `plx` and `plx-ci` published from `tooling`;
 - the `plexus.*` Ansible collections, installed from the version tag of `tooling`;
 - the shared update-bot preset.
 
 Fix once → bump version → a PR in every consumer repo.
 Every pin has exactly one writer.
-The pins that name the Plexus version (the `plx` pin, and where a repo has them the versions of `plx` and `plx-ci` the job `deploy` of an app repo installs, the collection pin, the module ref of the operations repo's `ci/`, and the refs of the reusable workflows of a package repo or an operations repo) are written with each version, all in one pull request per consumer.
-The update bot proposes every other pin and never those, and a template states no other version at all, only the majors its own files rely on (§ 3).
+The pins that name the Plexus version (the `plx` and `plx-ci` pins, the versions of both, and of the collection, that a job `deploy` installs itself, the collection pins, and the module ref of the operations repo's `ci/`) are written with each version, all in one pull request per consumer.
+Cutting a version writes no workflow ref: what a rendered workflow pins is the `plx`, `plx-ci` and collection its job `deploy` installs, and the one workflow of `tooling` a repo calls, the sweep's ([§ 8 PLX-Delivery](delivery.md)), is named at the version the repo takes (§ 3).
+The update bot proposes every other pin and never those, and a template states no other version at all, only the majors its own files rely on and the versions of the tools its workflows install, such as Ansible and Python in a job `deploy`, which the maintainers move in the template and `plx update` carries into a repo with the version (§ 3).
 A pin written with a version lives in a file the template owns.
 The initiative's libraries are not such pins: they carry versions of their own (§ 1.5 PLX), and the bot moves them like any dependency (§ 2).
 Two writers on one line make it rot: the one nobody updates falls behind, and the three-way merge conflicts.
@@ -82,7 +83,7 @@ A security fix comes alone and at once, but still after the three-day release ag
 In an emergency a human excludes the one version in `pnpm-workspace.yaml`.
 
 Two sub-presets sharpen the shared one, and the `renovate.json` of `updates` extends them.
-An operations repo extends `operations`, under which the weekly group waits for a human: there a merge to `main` deploys a third-party image to production, and the only check before it is the playbooks' syntax.
+An operations repo extends `operations`, under which the weekly group waits for a human: there a merge to `main` reaches a host by promotion, with no human in between where an environment promotes itself from `main`, a third-party image among it, and the only check before it is the playbooks' syntax.
 A package repo extends `library`, which keeps published ranges wide.
 An upstream release inside a range reaches only the lock file, which owes no changeset and forces no release, and a peer range is widened so that consumers on the older major keep working.
 
@@ -142,9 +143,10 @@ The root marker names the new version, and the markers gain the defaults of ques
 They lose the answers of questions that no template asks or reads at the version taken, each named in the commit and in the pull request; the answer of a question that moved to a template the marker does not list stays, and the body and every other entry stay as they were.
 The `plx` pin is a line of the template's `mise.toml` and moves with the merge; where it does not, the pull request is not ready, and its body says to pin `plx` at the version by hand.
 A kept file the version drops is named in the commit message and in the pull request, since nothing in the file shows it.
+The sweep's ref moves with the merge of the template that renders its mount, and `plx update` moves it in a workflow the repo wrote by hand; a hand-written call of any other workflow of the upstream stays at its tag, where the file still resolves, and runs old YAML against the new version's tools, so replacing it is the tenant's.
 An update runs no birth command and no `mise install`: the tools serve a developer's checkout, not a pull request.
 
-One mount opens the pull request: the repo's own `plx-update.yml`, generated by `updates`, runs the verb once a day in the tenant's CI.
+One mount opens the pull request: the repo's own `plx-update.yml`, generated by `updates`, runs the verb once a day in the tenant's CI ([§ 2 PLX-Delivery](delivery.md)), and run by hand it asks, for the newest version or the one named.
 A run that takes nothing says in one line that the repo rests and why, and opens nothing, so the daily schedule costs nothing and a hotfix is met on the day it is cut.
 The maintainers open no pull request in anybody's repo.
 A pull request that needs a hand is opened as a draft where the forge offers drafts, and as an ordinary one where it does not: a unit that conflicted, a `plx` pin that did not move, or a lockfile that did not refresh.
@@ -164,15 +166,14 @@ While any of them fails, the run's summary says so and the run fails.
 A later run that finds the branch with no pull request opens it.
 The pull is made by the `plx` the repo pins, the one of the version it rests on, so a change to the pull itself reaches a repo one pull late.
 The verb decides before it touches anything, from the compendium's releases: their numbers give each version's step, and their dates are what the interval is measured against.
-It works in a worktree of the branch the version lands on (`develop` in an app repo, `main` in an operations or package repo), so a checkout run by hand stays as it was; its header in `tooling` states the steps.
+It works in a worktree of the branch the version lands on, the default branch the origin names, asked of the origin on every run and never read from the checkout's own record, so a checkout run by hand stays as it was.
+A repo without an origin, whose origin cannot be reached or whose origin names no existing default branch is skipped with the reason, and the run fails; the header of the verb in `tooling` states the steps.
 A run that takes a version names its reason in the pull request, so a reviewer knows why this one arrived.
 `plx update --recursive` runs the same verb, under the same rule, in every generated repo under a directory, for an operator with many repos checked out side by side; it reads the versions and checks the login once for all of them.
 
 The verb needs an identity of the tenant's own, because a push with the workflow token starts no checks, and the pull request should be opened by something the tenant controls.
-That identity is the tenant's one GitHub App, the App its CI already uses ([§ 8 PLX-Delivery](delivery.md)), installed on its repos with contents, pull requests and workflows write, the last because a version changes the files of the repo's workflows.
-The mount takes the App's client ID and key from the variable `GH_CLIENT_ID` and the secret `GH_PRIVATE_KEY` where a repo or its organisation holds them, and from the item `github-app` of the CI vault otherwise.
-On GitHub Free, organisation secrets and variables reach public repositories only.
-A repo that has neither fails the run with one line naming both: a repo that takes no version is to be seen, not skipped.
+That identity is the tenant's one GitHub App, the App its CI already uses, installed on its repos with contents, pull requests and workflows write, the last because a version changes the files of the repo's workflows.
+`plx-ci setup update` mints its token from the App's credentials on the forge or in the vault ([§ 8 PLX-Delivery](delivery.md)), and a repo that has neither fails the run: a repo that takes no version is to be seen, not skipped.
 The key never leaves the tenant: an app token is scoped to its installation, but the key mints tokens for every installation of the app, which is why the app is the tenant's and not the upstream's.
 
 A template states a third-party dependency by the major its own files rely on (`"next": "^16"`), never by a version.
@@ -187,7 +188,7 @@ pnpm saves an exact version only when it is given no range, so Biome is born at 
 A template line adjacent to a line the update bot moves conflicts on every version that changes it, whatever its own value, since git refuses touching hunks.
 A line rewritten with every version (the `plx` pin) is therefore kept between comment lines the bot never touches, and a manifest's dependency map is never such a place.
 A line a consumer edits is the same as one the bot moves, and the answer is hygiene in the files consumers edit: `mise.toml`, `pnpm-workspace.yaml`, the manifests, the Dockerfile and the operations repo's inventory.
-There the templates keep comments and rationale, prose without semantic consequence, away from the lines a consumer or its update bot changes: the versions, digests, catalog ranges, app records, and lists such as the admins and the hosts.
+There the templates keep comments and rationale, prose without semantic consequence, away from the lines a consumer or its update bot changes: the versions, digests, catalog ranges, and lists such as the admins and the hosts.
 A version moves no blank line beside those lines either.
 Such prose changes with no change in behaviour, yet every consumer that edited next to it meets the change as a conflict.
 The reason for a line lives in the module that asks for it, where rewording it costs no consumer anything.
@@ -199,7 +200,10 @@ Every template's marker is one of them.
 Its body is the repo's or the app's own prose (§ 1.4 PLX), so an update that rendered it again would conflict with what was written there, and its frontmatter is `plx`'s to write, key by key.
 The app template's source, the root layout, the page and the `/healthz` route, is another.
 The author rewrites it at once, and an update that rendered it again would fight the author's app, or add a root layout or page to an app whose route groups hold their own.
-The suite template's spec and its `run.ts`, where the app says what its run needs ([§ 3 PLX-JS](js.md)), are the last: the author's from their birth, as the generated `setup.ts` beside them is the template's and is merged.
+The suite template's spec and its `run.ts`, where the app says what its run needs ([§ 3 PLX-JS](js.md)), are another: the author's from their birth, as the generated `setup.ts` beside them is the template's and is merged.
+
+A few born-once files are **birth-only**: written when the unit is born and by no update after, even to a unit that lacks them.
+A stack's environment files, one for each environment the repo declares at the stack's birth, are such: a stack's hosts, hostnames and values are its own, and a stack that has no file for an environment has no deployment there, so an update that added one would add a deployment nobody asked for, and the same holds for an environment declared after the stack was born ([§ 3 PLX-Stack](../contracts/stack.md)).
 
 A marker's answers and its `templates` are edited by hand, and the procedure is edit, `plx apply`, commit.
 `plx apply` renders each unit whose marker changed since `HEAD`, the old side from the marker as `HEAD` has it and the new side from the working tree, both with the templates of the version the repo is on, and merges the difference into the working tree; it writes the defaults of questions that became applicable into the markers, removes no key, and commits nothing.
@@ -222,9 +226,9 @@ What `plx update` adds is reading the markers, fetching each version's templates
 ## Maintaining
 
 The templates, `repo-turbo`, `app-nextjs`, `e2e-playwright`, `repo-operations` and `updates` under `templates/` of `tooling`, carry the Plexus version like the rest of the tooling (§ 1.5 PLX): the standard defers the concrete toolchain arrangement to them, so they are arrangement authorities, not conveniences.
-Each is a directory: a manifest, `template.yml`, declaring its questions, the answers it reads from another template, its born-once files and its birth commands, and below `files/` the files it renders.
+Each is a directory: a manifest, `template.yml`, declaring its questions, the answers it reads from another template, its born-once and birth-only files, the files it renders once for each item of a list (`each`), as the stack's environment files, and its birth commands, and below `files/` the files it renders.
 `tooling/templates/updates` ships `plx-update.yml` and `renovate.json`; `plexus-ms/libraries` is generated from `repo-turbo` (answer `publishes_packages`) with `updates` beside it and takes its arrangement like a tenant's web repo.
-`tooling` ships `plx new`, `plx apply`, `plx update` and `plx changeset`, the engine `plx-template`, the reusable `_plx-update.yml` and `_changeset.yml`, and the shared Renovate preset under `renovate/`.
+`tooling` ships `plx new`, `plx apply`, `plx update` and `plx changeset`, the engine `plx-template`, and the shared Renovate preset under `renovate/`.
 
 `tooling`'s `e2e` creates each template as a newborn with `plx new`, birth commands included, and runs the newborn's own verbs and the doctor of the build over it; `mise ship` runs `build` and `e2e` first.
 A repo template is created with `updates` beside it, the app template as an app inside a newborn repo of `repo-turbo`, and `e2e-playwright` as the suite of such an app.
